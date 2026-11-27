@@ -6,6 +6,14 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-27] — Verificación de Propiedad de Google Search Console
+
+### Agregado
+- **Archivo de Verificación HTML (`public/googleac4d65d757e36170.html`)**:
+  - Incorporación del archivo estático oficial de verificación de propiedad de Google Search Console para `theformulab.io`.
+
+---
+
 ## [2026-11-27] — Página de Política de Privacidad para "Yamamoto Reviews"
 
 ### Agregado
