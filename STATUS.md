@@ -1,13 +1,17 @@
 # Estado del Proyecto — The Formulab (STATUS.md)
 
 **Última actualización:** 2026-11-27  
-**Fase actual:** Verificación de propiedad en Google Search Console (`theformulab.io`).
+**Fase actual:** Página de Política de Privacidad para "TheFormulapp" (Meta Graph / Marketing API).
 
 ---
 
 ## 📸 Foto de Hoy (Contexto Operativo)
 
-1. **Verificación de Propiedad de Google Search Console (`public/googleac4d65d757e36170.html`) — [100% COMPLETADO]**:
+1. **Página de Política de Privacidad — "TheFormulapp" (`src/pages/TheFormulappPrivacyPage.jsx` y `src/App.jsx`) — [100% COMPLETADO]**:
+   - **URL Pública y Directa**: `https://theformulab.io/theformulapp-privacidad`, accesible sin autenticación para cumplir con la publicación de la app de Meta (ID `1988387095189436`).
+   - **Contenido Oficial Fiel**: Texto exacto requerido para los permisos de Graph API / Marketing API, conservación, eliminación de datos y contacto.
+   - **Estética Clinical High-Tech Lab**: Tarjeta blanca sobre fondo `bg-[#f4f4f4]`, cabecera minimalista con badge `Meta API` y pie institucional, sin alterar otras páginas.
+2. **Verificación de Propiedad de Google Search Console (`public/googleac4d65d757e36170.html`) — [100% COMPLETADO]**:
    - Se añadió el archivo estático de verificación HTML oficial en `public/` para que esté disponible en `https://theformulab.io/googleac4d65d757e36170.html`.
    - Permite verificar de forma inmediata y permanente la propiedad del dominio en Google Search Console y Google Cloud Platform.
 2. **Página de Política de Privacidad — "Yamamoto Reviews" (`src/pages/YamamotoReviewsPrivacyPage.jsx` y `src/App.jsx`) — [100% COMPLETADO]**:

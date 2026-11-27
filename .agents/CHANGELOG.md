@@ -6,6 +6,17 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-27] — Página de Política de Privacidad para "TheFormulapp"
+
+### Agregado
+- **Página Pública de Privacidad (`src/pages/TheFormulappPrivacyPage.jsx`)**:
+  - Implementación de la vista pública en la ruta `/theformulapp-privacidad` para la publicación de la app de Meta "TheFormulapp" (ID `1988387095189436`).
+  - Maquetación Clinical High-Tech Lab consistente con `YamamotoReviewsPrivacyPage.jsx`, responsiva en móvil y escritorio, con el texto contractual exacto incluyendo la sección de eliminación de datos.
+- **Enrutamiento Público (`src/App.jsx`)**:
+  - Registro de `<Route path="/theformulapp-privacidad" element={<TheFormulappPrivacyPage />} />` sin autenticación.
+
+---
+
 ## [2026-11-27] — Verificación de Propiedad de Google Search Console
 
 ### Agregado
