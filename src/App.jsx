@@ -11,6 +11,7 @@ import PublicCalendarPage from "./pages/PublicCalendarPage.jsx";
 import DiagnosticFormPage from "./pages/DiagnosticFormPage.jsx";
 import ProductionBookingPage from "./pages/ProductionBookingPage.jsx";
 import PortfolioPage from "./pages/PortfolioPage.jsx";
+import YamamotoReviewsPrivacyPage from "./pages/YamamotoReviewsPrivacyPage.jsx";
 import ProtectedRoute from "./components/auth/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { UploadProvider } from "./context/UploadContext.jsx";
@@ -44,6 +45,7 @@ const App = () => {
             <Route path="/portafolio" element={<PortfolioPage />} />
             <Route path="/portfolio" element={<PortfolioPage />} />
             <Route path="/reservar/produccion" element={<ProductionBookingPage />} />
+            <Route path="/yamamoto-reviews-privacidad" element={<YamamotoReviewsPrivacyPage />} />
             <Route path="/propuesta/:slug" element={<ProposalPage />} />
             <Route path="/calendario/:slug" element={<PublicCalendarPage />} />
             <Route path="/:clientSlug/:calendarSlug" element={<PublicCalendarPage />} />

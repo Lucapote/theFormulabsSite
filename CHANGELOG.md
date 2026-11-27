@@ -6,6 +6,18 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-27] — Página de Política de Privacidad para "Yamamoto Reviews"
+
+### Agregado
+- **Página Pública de Privacidad (`src/pages/YamamotoReviewsPrivacyPage.jsx`)**:
+  - Implementación de la vista pública en la ruta `/yamamoto-reviews-privacidad` para cumplir con los requerimientos de verificación de la app en Google OAuth / Google Business Profile API.
+  - Maquetación siguiendo la directriz Clinical High-Tech Lab: superficie `bg-[#f4f4f4]`, tarjeta `bg-white` con bordes quirúrgicos, tipografía `font-sora` y `font-inter`, y navegación minimalista con logo y retorno.
+  - Contenido contractual exacto para la gestión de reseñas de Yamamoto (restauranteyamamoto.com) sin login requerido.
+- **Enrutamiento Público (`src/App.jsx`)**:
+  - Declaración explícita de `<Route path="/yamamoto-reviews-privacidad" element={<YamamotoReviewsPrivacyPage />} />` priorizada sobre rutas dinámicas de propuesta.
+
+---
+
 ## [2026-11-12] — Exclusión de Medios en Uso en el Modal de Publicación
 
 ### Agregado
