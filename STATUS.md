@@ -10,7 +10,7 @@
 1. **Integración Telegram + Gemini para Reseñas de Yamamoto (`api/_yamamotoReviews.js`, `api/_yamamotoHandlers.js`, `api/health.js`, `vercel.json`) — [100% DESPLEGADO EN PRODUCCIÓN]**:
    - Consolidado dentro de `api/health.js` vía rewrites en `vercel.json` (`/api/telegram-yamamoto` y `/api/cron-yamamoto-reviews`) para respetar el límite de 12 funciones serverless del plan Hobby de Vercel.
    - Webhook privado de Telegram registrado en `https://www.theformulab.io/api/telegram-yamamoto`, protegido con `TELEGRAM_WEBHOOK_SECRET` y whitelist `TELEGRAM_ALLOWED_CHAT_IDS`.
-   - Comandos `/pendientes`, `/ultimas`, botones inline (`Publicar borrador` / `Otro borrador`) con redacción automática vía Gemini (`gemini-2.5-flash`) y respuesta personalizada vía *Reply* en Telegram.
+   - Comandos `/pendientes`, `/ultimas`, botones inline (`Publicar borrador` / `Otro borrador`) con redacción automática vía Gemini (`gemini-3.8-flash`, `maxOutputTokens: 1500`), limpieza de `(Translated by Google)` y snippets de hasta 200 caracteres en `/ultimas`.
    - Cron diario en `vercel.json` (`0 14 * * *`, 9:00 AM Cancún) protegido con `CRON_SECRET`.
 2. **Página de Política de Privacidad — "TheFormulapp" (`src/pages/TheFormulappPrivacyPage.jsx` y `src/App.jsx`) — [100% COMPLETADO]**:
    - **URL Pública y Directa**: `https://theformulab.io/theformulapp-privacidad`, accesible sin autenticación para cumplir con la publicación de la app de Meta (ID `1988387095189436`).

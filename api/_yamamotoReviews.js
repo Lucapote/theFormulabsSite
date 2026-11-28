@@ -98,6 +98,12 @@ export function starsLabel(starRating) {
   return "★".repeat(count) + "☆".repeat(5 - count);
 }
 
+export function cleanReviewComment(comment = "") {
+  return String(comment || "")
+    .split(/\n*\(Translated by Google\)/i)[0]
+    .trim();
+}
+
 export async function draftYamamotoReply(review) {
   const apiKey = requireEnv("GEMINI_API_KEY");
   const reviewerName = review.reviewer?.displayName || "Cliente";
@@ -119,7 +125,7 @@ Reglas estrictas:
 5. Máximo 2 a 3 oraciones. Sin hashtags, sin comillas envolventes y devuelve únicamente el texto listo para publicar.`;
 
   const res = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
     {
       method: "POST",
       headers: {
@@ -128,7 +134,7 @@ Reglas estrictas:
       },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 250 },
+        generationConfig: { temperature: 0.7, maxOutputTokens: 1500 },
       }),
     }
   );
@@ -158,7 +164,7 @@ export async function telegramRequest(method, payload) {
 export function buildReviewTelegramMessage(review, draft) {
   const name = review.reviewer?.displayName || "Cliente";
   const stars = starsLabel(review.starRating);
-  const comment = (review.comment || "").trim() || "(Solo calificación sin texto)";
+  const comment = cleanReviewComment(review.comment) || "(Solo calificación sin texto)";
 
   const text = [
     `🍣 Reseña de ${name} (${stars})`,

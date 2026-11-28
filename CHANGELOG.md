@@ -10,7 +10,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ### Agregado
 - **Helper Serverless (`api/_yamamotoReviews.js` y `api/_yamamotoHandlers.js`)**:
-  - Renovación automática de token OAuth2 de Google Business Profile (`GOOGLE_REFRESH_TOKEN`), lectura de reseñas, publicación de respuestas y generación de borradores con Gemini (`gemini-2.5-flash`).
+  - Renovación automática de token OAuth2 de Google Business Profile (`GOOGLE_REFRESH_TOKEN`), lectura de reseñas, publicación de respuestas y generación de borradores con Gemini (`gemini-3.8-flash`, `maxOutputTokens: 1500` para evitar truncamiento por *thinking tokens*).
+  - Limpieza automática del bloque redundante `(Translated by Google)` y límite de 200 caracteres en `/ultimas` (sobre el p90 real de 179 caracteres).
   - Validación por `X-Telegram-Bot-Api-Secret-Token` (`TELEGRAM_WEBHOOK_SECRET`) y `TELEGRAM_ALLOWED_CHAT_IDS`.
   - Comandos `/pendientes`, `/ultimas`, botones inline (`Publicar borrador` / `Otro borrador`) y soporte para respuesta directa vía *Reply* en Telegram.
 - **Enrutamiento en `api/health.js` y Cron Diario (`vercel.json`)**:

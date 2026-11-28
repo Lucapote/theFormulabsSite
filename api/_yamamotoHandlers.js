@@ -1,6 +1,7 @@
 // api/_yamamotoHandlers.js
 import {
   buildReviewTelegramMessage,
+  cleanReviewComment,
   draftYamamotoReply,
   fetchYamamotoReviews,
   getAllowedChatIds,
@@ -10,6 +11,8 @@ import {
   starsLabel,
   telegramRequest,
 } from "./_yamamotoReviews.js";
+
+const LATEST_REVIEW_SNIPPET_LIMIT = 200;
 
 async function handlePendingReviews(chatId) {
   const { reviews, averageRating, totalReviewCount } = await fetchYamamotoReviews({
@@ -43,7 +46,12 @@ async function handleLatestReviews(chatId) {
     "",
     ...reviews.map((r) => {
       const status = r.reviewReply ? "✅" : "⏳";
-      const snippet = (r.comment || "(Sin texto)").replace(/\s+/g, " ").slice(0, 100);
+      const clean = cleanReviewComment(r.comment) || "(Sin texto)";
+      const compact = clean.replace(/\s+/g, " ");
+      const snippet =
+        compact.length > LATEST_REVIEW_SNIPPET_LIMIT
+          ? `${compact.slice(0, LATEST_REVIEW_SNIPPET_LIMIT)}...`
+          : compact;
       return `${status} ${r.reviewer?.displayName || "Cliente"} (${starsLabel(r.starRating)})\n"${snippet}"`;
     }),
   ];
@@ -182,6 +190,15 @@ export async function handleTelegramWebhook(req, res) {
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error("Error en telegram-yamamoto:", err);
+    try {
+      const chatId = req.body?.message?.chat?.id ?? req.body?.callback_query?.message?.chat?.id;
+      if (chatId && getAllowedChatIds().includes(String(chatId))) {
+        await telegramRequest("sendMessage", {
+          chat_id: chatId,
+          text: `⚠️ Error: ${err.message}`,
+        });
+      }
+    } catch {}
     return res.status(200).json({ ok: false, error: err.message });
   }
 }
