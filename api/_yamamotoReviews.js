@@ -73,6 +73,7 @@ export async function fetchYamamotoReviews({ onlyUnanswered = false, limit = 10 
   return {
     averageRating: data.averageRating,
     totalReviewCount: data.totalReviewCount,
+    totalMatchingCount: reviews.length,
     reviews: reviews.slice(0, limit),
   };
 }

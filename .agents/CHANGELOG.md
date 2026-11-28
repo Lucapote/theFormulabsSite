@@ -6,6 +6,17 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-28] — Conteo Exacto y Límite de 10 Reseñas Pendientes en Bot de Yamamoto
+
+### Modificado
+- **`api/_yamamotoReviews.js`**: `fetchYamamotoReviews` ahora retorna `totalMatchingCount` con el número exacto de reseñas sin responder antes del recorte por límite.
+- **`api/_yamamotoHandlers.js`**:
+  - Unificación de la lógica de envío en `sendPendingReviewsBatch` para `/pendientes` y el cron diario.
+  - Ampliación del límite de envío de **5 a 10 reseñas** por lote (`MAX_PENDING_REVIEWS_BATCH = 10`).
+  - Envío previo del conteo numérico exacto de reseñas pendientes antes de listar los borradores.
+
+---
+
 ## [2026-11-28] — Optimización de Serverless Functions para Plan Free de Vercel (12 → 7)
 
 ### Agregado

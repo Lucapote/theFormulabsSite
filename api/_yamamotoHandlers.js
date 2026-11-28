@@ -13,28 +13,46 @@ import {
 } from "./_yamamotoReviews.js";
 
 const LATEST_REVIEW_SNIPPET_LIMIT = 200;
+const MAX_PENDING_REVIEWS_BATCH = 10;
 
-async function handlePendingReviews(chatId) {
-  await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
-
-  const { reviews, averageRating, totalReviewCount } = await fetchYamamotoReviews({
+async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) {
+  const { reviews, totalMatchingCount, averageRating, totalReviewCount } = await fetchYamamotoReviews({
     onlyUnanswered: true,
-    limit: 5,
+    limit: MAX_PENDING_REVIEWS_BATCH,
   });
 
   if (!reviews.length) {
-    await telegramRequest("sendMessage", {
-      chat_id: chatId,
-      text: `✅ No hay reseñas sin responder en Yamamoto (últimas 50).\nPromedio actual: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} reseñas).`,
-    });
-    return;
+    if (notifyWhenEmpty) {
+      await telegramRequest("sendMessage", {
+        chat_id: chatId,
+        text: `✅ 0 reseñas sin responder en Yamamoto (últimas 50).\nPromedio actual: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} reseñas).`,
+      });
+    }
+    return { totalMatchingCount: 0, sent: 0 };
   }
+
+  const countText =
+    totalMatchingCount > reviews.length
+      ? `⏳ Tienes ${totalMatchingCount} reseñas sin responder en Yamamoto (mostrando ${reviews.length}):`
+      : `⏳ Tienes ${totalMatchingCount} reseña${totalMatchingCount === 1 ? "" : "s"} sin responder en Yamamoto:`;
+
+  await telegramRequest("sendMessage", {
+    chat_id: chatId,
+    text: countText,
+  });
 
   const drafts = await Promise.all(reviews.map((review) => draftYamamotoReply(review)));
   for (let i = 0; i < reviews.length; i += 1) {
     const payload = buildReviewTelegramMessage(reviews[i], drafts[i]);
     await telegramRequest("sendMessage", { chat_id: chatId, ...payload });
   }
+
+  return { totalMatchingCount, sent: reviews.length };
+}
+
+async function handlePendingReviews(chatId) {
+  await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+  await sendPendingReviewsBatch(chatId, { notifyWhenEmpty: true });
 }
 
 async function handleLatestReviews(chatId) {
@@ -217,23 +235,16 @@ export async function handleYamamotoCron(req, res) {
   }
 
   try {
-    const { reviews } = await fetchYamamotoReviews({ onlyUnanswered: true, limit: 5 });
-    if (!reviews.length) {
-      return res.status(200).json({ ok: true, pending: 0 });
-    }
-
     const [primaryChatId] = getAllowedChatIds();
     if (!primaryChatId) {
       throw new Error("TELEGRAM_ALLOWED_CHAT_IDS no tiene chat IDs válidos.");
     }
 
-    const drafts = await Promise.all(reviews.map((review) => draftYamamotoReply(review)));
-    for (let i = 0; i < reviews.length; i += 1) {
-      const payload = buildReviewTelegramMessage(reviews[i], drafts[i]);
-      await telegramRequest("sendMessage", { chat_id: primaryChatId, ...payload });
-    }
+    const { totalMatchingCount, sent } = await sendPendingReviewsBatch(primaryChatId, {
+      notifyWhenEmpty: false,
+    });
 
-    return res.status(200).json({ ok: true, notified: reviews.length });
+    return res.status(200).json({ ok: true, pending: totalMatchingCount, notified: sent });
   } catch (err) {
     console.error("Error en cron-yamamoto-reviews:", err);
     return res.status(500).json({ ok: false, error: err.message });
