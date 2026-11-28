@@ -22,6 +22,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-28] — Botonera Persistente 2x2 en Bot de Telegram de Yamamoto
+
+### Agregado
+- **`api/_lib/yamamotoHandlers.js`**:
+  - Botonera persistente (`MAIN_KEYBOARD` con `ReplyKeyboardMarkup`, `resize_keyboard: true`, `is_persistent: true`) con 4 accesos directos en cuadrícula 2x2: `⏳ Pendientes`, `📊 Últimas`, `⭐ Promedio` y `❓ Ayuda`.
+  - Nuevo handler `handleStatsSummary` para consultar calificación promedio, total de reseñas y conteo exacto de pendientes.
+  - Protección en respuestas manuales (`reply_to_message`) para que tocar un botón del menú nunca se publique accidentalmente como respuesta en Google.
+
+---
+
 ## [2026-11-28] — Corrección de Imports en `plugins/viteR2DevServer.js` para `vite build`
 
 ### Corregido

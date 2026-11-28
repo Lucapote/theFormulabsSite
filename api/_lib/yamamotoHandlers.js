@@ -15,6 +15,21 @@ import {
 const LATEST_REVIEW_SNIPPET_LIMIT = 200;
 const MAX_PENDING_REVIEWS_BATCH = 10;
 
+const BTN_PENDING = "⏳ Pendientes";
+const BTN_LATEST = "📊 Últimas";
+const BTN_STATS = "⭐ Promedio";
+const BTN_HELP = "❓ Ayuda";
+const MENU_BUTTON_TEXTS = new Set([BTN_PENDING, BTN_LATEST, BTN_STATS, BTN_HELP]);
+
+const MAIN_KEYBOARD = {
+  keyboard: [
+    [{ text: BTN_PENDING }, { text: BTN_LATEST }],
+    [{ text: BTN_STATS }, { text: BTN_HELP }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+
 async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) {
   const { reviews, totalMatchingCount, averageRating, totalReviewCount } = await fetchYamamotoReviews({
     onlyUnanswered: true,
@@ -26,6 +41,7 @@ async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) 
       await telegramRequest("sendMessage", {
         chat_id: chatId,
         text: `✅ 0 reseñas sin responder en Yamamoto (últimas 50).\nPromedio actual: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} reseñas).`,
+        reply_markup: MAIN_KEYBOARD,
       });
     }
     return { totalMatchingCount: 0, sent: 0 };
@@ -39,6 +55,7 @@ async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) 
   await telegramRequest("sendMessage", {
     chat_id: chatId,
     text: countText,
+    reply_markup: MAIN_KEYBOARD,
   });
 
   const drafts = await Promise.all(reviews.map((review) => draftYamamotoReply(review)));
@@ -53,6 +70,26 @@ async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) 
 async function handlePendingReviews(chatId) {
   await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
   await sendPendingReviewsBatch(chatId, { notifyWhenEmpty: true });
+}
+
+async function handleStatsSummary(chatId) {
+  await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+  const { totalMatchingCount, averageRating, totalReviewCount } = await fetchYamamotoReviews({
+    onlyUnanswered: true,
+    limit: 1,
+  });
+
+  await telegramRequest("sendMessage", {
+    chat_id: chatId,
+    text: [
+      "⭐ Yamamoto — Resumen",
+      "",
+      `• Calificación promedio: ${Number(averageRating).toFixed(1)} ★`,
+      `• Total de reseñas: ${totalReviewCount}`,
+      `• Sin responder: ${totalMatchingCount}`,
+    ].join("\n"),
+    reply_markup: MAIN_KEYBOARD,
+  });
 }
 
 async function handleLatestReviews(chatId) {
@@ -76,7 +113,11 @@ async function handleLatestReviews(chatId) {
     }),
   ];
 
-  await telegramRequest("sendMessage", { chat_id: chatId, text: lines.join("\n") });
+  await telegramRequest("sendMessage", {
+    chat_id: chatId,
+    text: lines.join("\n"),
+    reply_markup: MAIN_KEYBOARD,
+  });
 }
 
 async function handleCallbackQuery(callbackQuery) {
@@ -176,7 +217,12 @@ export async function handleTelegramWebhook(req, res) {
     const message = update.message;
     const text = (message?.text || "").trim();
 
-    if (message?.reply_to_message?.text && text && !text.startsWith("/")) {
+    if (
+      message?.reply_to_message?.text &&
+      text &&
+      !text.startsWith("/") &&
+      !MENU_BUTTON_TEXTS.has(text)
+    ) {
       const { reviewId } = parseReviewMessage(message.reply_to_message.text);
       if (reviewId) {
         await replyToYamamotoReview(reviewId, text);
@@ -184,26 +230,31 @@ export async function handleTelegramWebhook(req, res) {
           chat_id: chatId,
           text: "✅ Tu respuesta personalizada se publicó en Google Business Profile.",
           reply_to_message_id: message.message_id,
+          reply_markup: MAIN_KEYBOARD,
         });
         return res.status(200).json({ ok: true });
       }
     }
 
-    if (text.startsWith("/pendientes")) {
+    if (text.startsWith("/pendientes") || text === BTN_PENDING) {
       await handlePendingReviews(chatId);
-    } else if (text.startsWith("/ultimas")) {
+    } else if (text.startsWith("/ultimas") || text === BTN_LATEST) {
       await handleLatestReviews(chatId);
+    } else if (text.startsWith("/promedio") || text === BTN_STATS) {
+      await handleStatsSummary(chatId);
     } else {
       await telegramRequest("sendMessage", {
         chat_id: chatId,
         text: [
           "🍣 Yamamoto Reviews Bot",
           "",
-          "Comandos disponibles:",
-          "• /pendientes — Ver reseñas sin responder con borrador de Gemini",
-          "• /ultimas — Ver las últimas 5 reseñas",
+          "Usa los botones de abajo o los comandos:",
+          `• ${BTN_PENDING} (/pendientes) — Ver reseñas sin responder con borrador de Gemini`,
+          `• ${BTN_LATEST} (/ultimas) — Ver las últimas 5 reseñas`,
+          `• ${BTN_STATS} (/promedio) — Ver calificación promedio y total sin responder`,
           "• Haz Reply a cualquier reseña con tu texto para publicarlo directo.",
         ].join("\n"),
+        reply_markup: MAIN_KEYBOARD,
       });
     }
 
