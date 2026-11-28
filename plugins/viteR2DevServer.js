@@ -2,10 +2,10 @@ import fs from "fs";
 import path from "path";
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import notifyLeadHandler from "../api/notify-lead.js";
+import notifyLeadHandler from "../api/_lib/notifyLead.js";
 import metaCallbackHandler from "../api/meta-callback.js";
 import cronPublishHandler from "../api/cron-publish.js";
-import publishNowHandler from "../api/publish-now.js";
+import publishNowHandler from "../api/_lib/publishNow.js";
 
 function reloadLocalEnv() {
   const envFiles = [".env", ".env.local"];

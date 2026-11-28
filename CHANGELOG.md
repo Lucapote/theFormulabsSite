@@ -22,6 +22,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-28] — Corrección de Imports en `plugins/viteR2DevServer.js` para `vite build`
+
+### Corregido
+- **`plugins/viteR2DevServer.js`**: Se actualizaron las rutas de importación de `notifyLeadHandler` (`../api/_lib/notifyLead.js`) y `publishNowHandler` (`../api/_lib/publishNow.js`) tras la reorganización de `api/_lib/`, resolviendo el error de compilación en `npm run build`.
+
+---
+
 ## [2026-11-28] — Organización de Módulos Internos en `api/_lib/`
 
 ### Cambiado

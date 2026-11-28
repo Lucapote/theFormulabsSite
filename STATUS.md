@@ -11,7 +11,7 @@
    - **Reducción de 12/12 a 7/12 funciones** (liberando **5 espacios** dentro del límite gratuito de Vercel Hobby).
    - **Consolidación modular con prefijo `_`**: Handlers internos en `_notifyBooking.js`, `_notifyLead.js`, `_notifyPaymentUnlocked.js`, `_uploadR2.js`, `_uploadComprobante.js` y `_publishNow.js`.
    - **Dispatchers unificados**: `api/notify.js`, `api/upload.js`, `api/cron-publish.js` (cron + now) y `api/health.js` (salud, Yamamoto y Google verification).
-   - **Cero ruptura en frontend ni cron externo**: Rewrites en `vercel.json` mantienen todas las rutas `/api/*` y `/googleac4d65d757e36170.html` intactas.
+   - **Cero ruptura en frontend ni cron externo**: Rewrites en `vercel.json` mantienen todas las rutas `/api/*` y `/googleac4d65d757e36170.html` intactas, y `plugins/viteR2DevServer.js` apunta a `api/_lib/` para `npm run build`.
 2. **Integración Telegram + Gemini para Reseñas de Yamamoto (`api/_yamamotoReviews.js`, `api/_yamamotoHandlers.js`, `api/health.js`, `vercel.json`) — [100% DESPLEGADO EN PRODUCCIÓN]**:
    - Consolidado dentro de `api/health.js` vía rewrites en `vercel.json` (`/api/telegram-yamamoto` y `/api/cron-yamamoto-reviews`) para respetar el límite de 12 funciones serverless del plan Hobby de Vercel.
    - Webhook privado de Telegram registrado en `https://www.theformulab.io/api/telegram-yamamoto`, protegido con `TELEGRAM_WEBHOOK_SECRET` y whitelist `TELEGRAM_ALLOWED_CHAT_IDS`.
