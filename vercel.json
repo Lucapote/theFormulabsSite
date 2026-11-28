@@ -30,6 +30,12 @@
       ]
     }
   ],
+  "crons": [
+    {
+      "path": "/api/cron-yamamoto-reviews",
+      "schedule": "0 14 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

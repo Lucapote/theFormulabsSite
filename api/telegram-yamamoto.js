@@ -1,0 +1,190 @@
+// api/telegram-yamamoto.js
+import {
+  buildReviewTelegramMessage,
+  draftYamamotoReply,
+  fetchYamamotoReviews,
+  getAllowedChatIds,
+  parseReviewMessage,
+  replyToYamamotoReview,
+  requireEnv,
+  starsLabel,
+  telegramRequest,
+} from "./_yamamotoReviews.js";
+
+async function handlePendingReviews(chatId) {
+  const { reviews, averageRating, totalReviewCount } = await fetchYamamotoReviews({
+    onlyUnanswered: true,
+    limit: 5,
+  });
+
+  if (!reviews.length) {
+    await telegramRequest("sendMessage", {
+      chat_id: chatId,
+      text: `✅ No hay reseñas sin responder en Yamamoto (últimas 50).\nPromedio actual: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} reseñas).`,
+    });
+    return;
+  }
+
+  for (const review of reviews) {
+    const draft = await draftYamamotoReply(review);
+    const payload = buildReviewTelegramMessage(review, draft);
+    await telegramRequest("sendMessage", { chat_id: chatId, ...payload });
+  }
+}
+
+async function handleLatestReviews(chatId) {
+  const { reviews, averageRating, totalReviewCount } = await fetchYamamotoReviews({
+    onlyUnanswered: false,
+    limit: 5,
+  });
+
+  const lines = [
+    `📊 Yamamoto: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} reseñas)`,
+    "",
+    ...reviews.map((r) => {
+      const status = r.reviewReply ? "✅" : "⏳";
+      const snippet = (r.comment || "(Sin texto)").replace(/\s+/g, " ").slice(0, 100);
+      return `${status} ${r.reviewer?.displayName || "Cliente"} (${starsLabel(r.starRating)})\n"${snippet}"`;
+    }),
+  ];
+
+  await telegramRequest("sendMessage", {
+    chat_id: chatId,
+    text: lines.join("\n"),
+  });
+}
+
+async function handleCallbackQuery(callbackQuery) {
+  const chatId = callbackQuery.message?.chat?.id;
+  const messageId = callbackQuery.message?.message_id;
+  const messageText = callbackQuery.message?.text || "";
+  const action = callbackQuery.data;
+
+  const { reviewId, draft } = parseReviewMessage(messageText);
+  if (!reviewId) {
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "No se encontró el ID de la reseña.",
+      show_alert: true,
+    });
+    return;
+  }
+
+  if (action === "pub") {
+    if (!draft) {
+      await telegramRequest("answerCallbackQuery", {
+        callback_query_id: callbackQuery.id,
+        text: "No se encontró el borrador.",
+        show_alert: true,
+      });
+      return;
+    }
+
+    await replyToYamamotoReview(reviewId, draft);
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "¡Respuesta publicada en Google!",
+    });
+    await telegramRequest("editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      text: `${messageText}\n\n✅ PUBLICADA EN GOOGLE`,
+    });
+    return;
+  }
+
+  if (action === "regen") {
+    const { reviews } = await fetchYamamotoReviews({ onlyUnanswered: false, limit: 25 });
+    const target = reviews.find((r) => r.reviewId === reviewId) || {
+      reviewId,
+      reviewer: { displayName: "Cliente" },
+      starRating: "FIVE",
+      comment: messageText,
+    };
+    const newDraft = await draftYamamotoReply(target);
+    const updated = buildReviewTelegramMessage(target, newDraft);
+
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "Nuevo borrador generado",
+    });
+    await telegramRequest("editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      ...updated,
+    });
+  }
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method Not Allowed" });
+  }
+
+  const expectedSecret = requireEnv("TELEGRAM_WEBHOOK_SECRET");
+  const incomingSecret = req.headers["x-telegram-bot-api-secret-token"];
+  if (incomingSecret !== expectedSecret) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  try {
+    const update = req.body || {};
+    const chatId = update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
+    if (!chatId) {
+      return res.status(200).json({ ok: true });
+    }
+
+    const allowedIds = getAllowedChatIds();
+    if (!allowedIds.includes(String(chatId))) {
+      await telegramRequest("sendMessage", {
+        chat_id: chatId,
+        text: "⛔ No autorizado para operar este bot.",
+      });
+      return res.status(200).json({ ok: true, unauthorized: true });
+    }
+
+    if (update.callback_query) {
+      await handleCallbackQuery(update.callback_query);
+      return res.status(200).json({ ok: true });
+    }
+
+    const message = update.message;
+    const text = (message?.text || "").trim();
+
+    if (message?.reply_to_message?.text && text && !text.startsWith("/")) {
+      const { reviewId } = parseReviewMessage(message.reply_to_message.text);
+      if (reviewId) {
+        await replyToYamamotoReview(reviewId, text);
+        await telegramRequest("sendMessage", {
+          chat_id: chatId,
+          text: "✅ Tu respuesta personalizada se publicó en Google Business Profile.",
+          reply_to_message_id: message.message_id,
+        });
+        return res.status(200).json({ ok: true });
+      }
+    }
+
+    if (text.startsWith("/pendientes")) {
+      await handlePendingReviews(chatId);
+    } else if (text.startsWith("/ultimas")) {
+      await handleLatestReviews(chatId);
+    } else {
+      await telegramRequest("sendMessage", {
+        chat_id: chatId,
+        text: [
+          "🍣 Yamamoto Reviews Bot",
+          "",
+          "Comandos disponibles:",
+          "• /pendientes — Ver reseñas sin responder con borrador de Gemini",
+          "• /ultimas — Ver las últimas 5 reseñas",
+          "• Haz Reply a cualquier reseña con tu texto para publicarlo directo.",
+        ].join("\n"),
+      });
+    }
+
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error("Error en telegram-yamamoto:", err);
+    return res.status(200).json({ ok: false, error: err.message });
+  }
+}

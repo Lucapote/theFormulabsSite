@@ -1,0 +1,204 @@
+// api/_yamamotoReviews.js
+
+const GBP_SCOPE = "https://www.googleapis.com/auth/business.manage";
+
+export function requireEnv(name) {
+  const value = process.env[name];
+  if (!value || !String(value).trim()) {
+    throw new Error(`Falta la variable de entorno obligatoria: ${name}`);
+  }
+  return String(value).trim();
+}
+
+export async function getGoogleAccessToken() {
+  const clientId = requireEnv("GOOGLE_CLIENT_ID");
+  const clientSecret = requireEnv("GOOGLE_CLIENT_SECRET");
+  const refreshToken = requireEnv("GOOGLE_REFRESH_TOKEN");
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(`Error renovando token de Google: ${JSON.stringify(data)}`);
+  }
+  return data.access_token;
+}
+
+async function gbpFetch(url, accessToken, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = text ? JSON.parse(text) : {};
+  } catch {
+    json = { raw: text };
+  }
+  if (!res.ok) {
+    throw new Error(`GBP HTTP ${res.status}: ${JSON.stringify(json)}`);
+  }
+  return json;
+}
+
+export async function fetchYamamotoReviews({ onlyUnanswered = false, limit = 10 } = {}) {
+  const accountId = requireEnv("GBP_ACCOUNT_ID");
+  const locationId = requireEnv("GBP_LOCATION_ID");
+  const accessToken = await getGoogleAccessToken();
+
+  const data = await gbpFetch(
+    `https://mybusiness.googleapis.com/v4/accounts/${accountId}/locations/${locationId}/reviews`,
+    accessToken
+  );
+
+  let reviews = data.reviews || [];
+  if (onlyUnanswered) {
+    reviews = reviews.filter((r) => !r.reviewReply);
+  }
+
+  return {
+    averageRating: data.averageRating,
+    totalReviewCount: data.totalReviewCount,
+    reviews: reviews.slice(0, limit),
+  };
+}
+
+export async function replyToYamamotoReview(reviewId, comment) {
+  const accountId = requireEnv("GBP_ACCOUNT_ID");
+  const locationId = requireEnv("GBP_LOCATION_ID");
+  const accessToken = await getGoogleAccessToken();
+
+  return gbpFetch(
+    `https://mybusiness.googleapis.com/v4/accounts/${accountId}/locations/${locationId}/reviews/${reviewId}/reply`,
+    accessToken,
+    {
+      method: "PUT",
+      body: JSON.stringify({ comment: String(comment).trim() }),
+    }
+  );
+}
+
+export function starsLabel(starRating) {
+  const map = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+  const count = map[starRating] || 5;
+  return "★".repeat(count) + "☆".repeat(5 - count);
+}
+
+export async function draftYamamotoReply(review) {
+  const apiKey = requireEnv("GEMINI_API_KEY");
+  const reviewerName = review.reviewer?.displayName || "Cliente";
+  const stars = starsLabel(review.starRating);
+  const commentText = (review.comment || "").trim() || "(Sin comentario escrito, solo calificación)";
+
+  const prompt = `Eres el encargado de atención al cliente del restaurante japonés Yamamoto en Cancún.
+Redacta una respuesta cálida, cercana y profesional para esta reseña de Google Maps:
+
+- Cliente: ${reviewerName}
+- Calificación: ${stars} (${review.starRating})
+- Comentario: ${commentText}
+
+Reglas estrictas:
+1. Responde en el mismo idioma que la reseña (español si está en español o sin texto; inglés si está en inglés).
+2. Usa un tono cercano y hospitalario ("te esperamos de nuevo en casa", "nos alegra mucho..."), sin sonar robótico.
+3. Si el cliente menciona nombres de meseros o personal (ej. Carlos, Ricardo, Miguel, Santos, Sarahí, Josué), agradéceles y menciona que les pasarás el reconocimiento.
+4. Si la calificación es de 1 a 3 estrellas, agradece el comentario con empatía, lamenta el inconveniente sin poner excusas e invítalo a escribirnos para mejorar su experiencia.
+5. Máximo 2 a 3 oraciones. Sin hashtags, sin comillas envolventes y devuelve únicamente el texto listo para publicar.`;
+
+  const res = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 250 },
+      }),
+    }
+  );
+
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!res.ok || !text) {
+    throw new Error(`Error de Gemini: ${JSON.stringify(data)}`);
+  }
+  return text;
+}
+
+export async function telegramRequest(method, payload) {
+  const botToken = requireEnv("TELEGRAM_BOT_TOKEN");
+  const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(`Telegram ${method} error: ${JSON.stringify(data)}`);
+  }
+  return data.result;
+}
+
+export function buildReviewTelegramMessage(review, draft) {
+  const name = review.reviewer?.displayName || "Cliente";
+  const stars = starsLabel(review.starRating);
+  const comment = (review.comment || "").trim() || "(Solo calificación sin texto)";
+
+  const text = [
+    `🍣 Reseña de ${name} (${stars})`,
+    "",
+    comment,
+    "",
+    "💬 Borrador sugerido:",
+    draft,
+    "",
+    "↩️ Responde (Reply) a este mensaje si prefieres enviar tu propio texto.",
+    `ID: ${review.reviewId}`,
+  ].join("\n");
+
+  return {
+    text,
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "✅ Publicar borrador", callback_data: "pub" },
+          { text: "🔄 Otro borrador", callback_data: "regen" },
+        ],
+      ],
+    },
+  };
+}
+
+export function parseReviewMessage(text = "") {
+  const idMatch = text.match(/ID:\s*([^\s\n]+)/);
+  const draftMatch = text.match(/💬 Borrador sugerido:\n([\s\S]*?)\n\n↩️/);
+  return {
+    reviewId: idMatch ? idMatch[1].trim() : null,
+    draft: draftMatch ? draftMatch[1].trim() : null,
+  };
+}
+
+export function getAllowedChatIds() {
+  return requireEnv("TELEGRAM_ALLOWED_CHAT_IDS")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
+
+export { GBP_SCOPE };
