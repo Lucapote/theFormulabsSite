@@ -122,10 +122,12 @@ Reglas estrictas:
 2. Usa un tono cercano y hospitalario ("te esperamos de nuevo en casa", "nos alegra mucho..."), sin sonar robótico.
 3. Si el cliente menciona nombres de meseros o personal (ej. Carlos, Ricardo, Miguel, Santos, Sarahí, Josué), agradéceles y menciona que les pasarás el reconocimiento.
 4. Si la calificación es de 1 a 3 estrellas, agradece el comentario con empatía, lamenta el inconveniente sin poner excusas e invítalo a escribirnos para mejorar su experiencia.
-5. Máximo 2 a 3 oraciones. Sin hashtags, sin comillas envolventes y devuelve únicamente el texto listo para publicar.`;
+5. Máximo 2 a 3 oraciones. Sin hashtags, sin comillas envolventes.
+6. NUNCA uses signos de apertura "¡" ni "¿" al iniciar exclamaciones o preguntas; usa únicamente signos de cierre "!" o "?" al final (ejemplo: "Muchas gracias! Te esperamos pronto!").
+Devuelve únicamente el texto listo para publicar.`;
 
   const res = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
     {
       method: "POST",
       headers: {
@@ -134,17 +136,20 @@ Reglas estrictas:
       },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 1500 },
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 1500,
+        },
       }),
     }
   );
 
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!res.ok || !text) {
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!res.ok || !rawText) {
     throw new Error(`Error de Gemini: ${JSON.stringify(data)}`);
   }
-  return text;
+  return rawText.replace(/[¡¿]/g, "");
 }
 
 export async function telegramRequest(method, payload) {

@@ -15,6 +15,8 @@ import {
 const LATEST_REVIEW_SNIPPET_LIMIT = 200;
 
 async function handlePendingReviews(chatId) {
+  await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+
   const { reviews, averageRating, totalReviewCount } = await fetchYamamotoReviews({
     onlyUnanswered: true,
     limit: 5,
@@ -28,9 +30,9 @@ async function handlePendingReviews(chatId) {
     return;
   }
 
-  for (const review of reviews) {
-    const draft = await draftYamamotoReply(review);
-    const payload = buildReviewTelegramMessage(review, draft);
+  const drafts = await Promise.all(reviews.map((review) => draftYamamotoReply(review)));
+  for (let i = 0; i < reviews.length; i += 1) {
+    const payload = buildReviewTelegramMessage(reviews[i], drafts[i]);
     await telegramRequest("sendMessage", { chat_id: chatId, ...payload });
   }
 }
@@ -225,9 +227,9 @@ export async function handleYamamotoCron(req, res) {
       throw new Error("TELEGRAM_ALLOWED_CHAT_IDS no tiene chat IDs válidos.");
     }
 
-    for (const review of reviews) {
-      const draft = await draftYamamotoReply(review);
-      const payload = buildReviewTelegramMessage(review, draft);
+    const drafts = await Promise.all(reviews.map((review) => draftYamamotoReply(review)));
+    for (let i = 0; i < reviews.length; i += 1) {
+      const payload = buildReviewTelegramMessage(reviews[i], drafts[i]);
       await telegramRequest("sendMessage", { chat_id: primaryChatId, ...payload });
     }
 

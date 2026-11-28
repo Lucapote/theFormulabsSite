@@ -10,8 +10,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ### Agregado
 - **Helper Serverless (`api/_yamamotoReviews.js` y `api/_yamamotoHandlers.js`)**:
-  - Renovación automática de token OAuth2 de Google Business Profile (`GOOGLE_REFRESH_TOKEN`), lectura de reseñas, publicación de respuestas y generación de borradores con Gemini (`gemini-3.8-flash`, `maxOutputTokens: 1500` para evitar truncamiento por *thinking tokens*).
-  - Limpieza automática del bloque redundante `(Translated by Google)` y límite de 200 caracteres en `/ultimas` (sobre el p90 real de 179 caracteres).
+  - Renovación automática de token OAuth2 de Google Business Profile (`GOOGLE_REFRESH_TOKEN`), lectura de reseñas, publicación de respuestas y generación paralela (`Promise.all`) de borradores con Gemini (`gemini-3.5-flash-lite`, ~1.2 s de latencia, `maxOutputTokens: 1500`).
+  - Regla de estilo y filtro automático para omitir signos de apertura `¡` y `¿`, indicador `typing` en Telegram, limpieza de `(Translated by Google)` y límite de 200 caracteres en `/ultimas` (sobre el p90 real de 179 caracteres).
   - Validación por `X-Telegram-Bot-Api-Secret-Token` (`TELEGRAM_WEBHOOK_SECRET`) y `TELEGRAM_ALLOWED_CHAT_IDS`.
   - Comandos `/pendientes`, `/ultimas`, botones inline (`Publicar borrador` / `Otro borrador`) y soporte para respuesta directa vía *Reply* en Telegram.
 - **Enrutamiento en `api/health.js` y Cron Diario (`vercel.json`)**:
@@ -19,6 +19,22 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
   - Revisión diaria (`0 14 * * *`, 9:00 AM Cancún) protegida con `CRON_SECRET` para notificar reseñas sin responder.
 - **Plantilla de Entorno (`.env.example`)**:
   - Documentación de las nuevas variables de entorno sin secretos expuestos.
+
+---
+
+## [2026-11-28] — Optimización de Serverless Functions para Plan Free de Vercel (12 → 7)
+
+### Agregado
+- **Dispatchers Unificados en `api/`**:
+  - `api/notify.js`: Consolida notificaciones de correo (`booking`, `lead`, `payment-unlocked`) delegando a `_notifyBooking.js`, `_notifyLead.js` y `_notifyPaymentUnlocked.js`.
+  - `api/upload.js`: Consolida subidas binarias (`bodyParser: false`) a R2 delegando a `_uploadR2.js` y `_uploadComprobante.js`.
+
+### Modificado
+- **Consolidación de Meta y Utilidades**:
+  - `api/cron-publish.js`: Absorbe `publish-now.js` (vía `_publishNow.js` cuando `?mode=now`), manteniendo intacto `/api/cron-publish` para `cron-job.org`.
+  - `api/health.js`: Absorbe `google-verification.js` (`?action=google-verification`).
+- **Enrutamiento Transparente (`vercel.json`)**:
+  - Agregados rewrites para `/api/notify-*`, `/api/upload-*`, `/api/publish-now` y `/googleac4d65d757e36170.html` manteniendo 100% de retrocompatibilidad sin modificar código frontend.
 
 ---
 

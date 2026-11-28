@@ -46,12 +46,36 @@
       "destination": "/api/health?yamamoto=cron"
     },
     {
+      "source": "/api/notify-booking",
+      "destination": "/api/notify?type=booking"
+    },
+    {
+      "source": "/api/notify-lead",
+      "destination": "/api/notify?type=lead"
+    },
+    {
+      "source": "/api/notify-payment-unlocked",
+      "destination": "/api/notify?type=payment-unlocked"
+    },
+    {
+      "source": "/api/upload-r2",
+      "destination": "/api/upload?target=r2"
+    },
+    {
+      "source": "/api/upload-comprobante",
+      "destination": "/api/upload?target=comprobante"
+    },
+    {
+      "source": "/api/publish-now",
+      "destination": "/api/cron-publish?mode=now"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
     {
       "source": "/googleac4d65d757e36170.html",
-      "destination": "/api/google-verification"
+      "destination": "/api/health?action=google-verification"
     },
     {
       "source": "/(.*)",

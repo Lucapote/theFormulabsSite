@@ -7,6 +7,7 @@ import {
   publishToFacebookPage,
   sendErrorNotificationEmail
 } from "./_metaPublisher.js";
+import handlePublishNow from "./_publishNow.js";
 
 async function safeUpdatePost(supabase, postId, fields) {
   const { data, error } = await supabase.from("posts").update(fields).eq("id", postId).select();
@@ -36,6 +37,10 @@ async function safeUpdatePost(supabase, postId, fields) {
  * para orquestar la auto-publicación programada en Instagram Business y Facebook Pages.
  */
 export default async function handler(req, res) {
+  if (req.query?.mode === "now") {
+    return handlePublishNow(req, res);
+  }
+
   // CORS & Methods
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS");

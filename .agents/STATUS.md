@@ -1,13 +1,18 @@
 # Estado del Proyecto — The Formulab (STATUS.md)
 
-**Última actualización:** 2026-11-27  
-**Fase actual:** Página de Política de Privacidad para "TheFormulapp" (Meta Graph / Marketing API).
+**Última actualización:** 2026-11-28  
+**Fase actual:** Optimización de funciones Serverless en `api/` para Vercel Hobby (7/12 activas).
 
 ---
 
 ## 📸 Foto de Hoy (Contexto Operativo)
 
-1. **Página de Política de Privacidad — "TheFormulapp" (`src/pages/TheFormulappPrivacyPage.jsx` y `src/App.jsx`) — [100% COMPLETADO]**:
+1. **Optimización de Serverless Functions en Vercel (`api/` y `vercel.json`) — [100% COMPLETADO]**:
+   - **Reducción de 12/12 a 7/12 funciones** (liberando **5 espacios** dentro del límite gratuito de Vercel Hobby).
+   - **Consolidación modular con prefijo `_`**: Se trasladaron los handlers internos a módulos ignorados por Vercel (`_notifyBooking.js`, `_notifyLead.js`, `_notifyPaymentUnlocked.js`, `_uploadR2.js`, `_uploadComprobante.js`, `_publishNow.js`) manteniendo 100% de separación de responsabilidades.
+   - **Dispatchers unificados**: `api/notify.js`, `api/upload.js`, `api/cron-publish.js` (modo cron y now) y `api/health.js` (salud, Yamamoto y verificación de Google).
+   - **Cero ruptura en frontend ni cron externo**: Todas las rutas `/api/*` y `/googleac4d65d757e36170.html` siguen respondiendo de forma idéntica mediante rewrites en `vercel.json`.
+2. **Página de Política de Privacidad — "TheFormulapp" (`src/pages/TheFormulappPrivacyPage.jsx` y `src/App.jsx`) — [100% COMPLETADO]**:
    - **URL Pública y Directa**: `https://theformulab.io/theformulapp-privacidad`, accesible sin autenticación para cumplir con la publicación de la app de Meta (ID `1988387095189436`).
    - **Contenido Oficial Fiel**: Texto exacto requerido para los permisos de Graph API / Marketing API, conservación, eliminación de datos y contacto.
    - **Estética Clinical High-Tech Lab**: Tarjeta blanca sobre fondo `bg-[#f4f4f4]`, cabecera minimalista con badge `Meta API` y pie institucional, sin alterar otras páginas.
