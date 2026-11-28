@@ -32,11 +32,19 @@
   ],
   "crons": [
     {
-      "path": "/api/cron-yamamoto-reviews",
+      "path": "/api/health?yamamoto=cron",
       "schedule": "0 14 * * *"
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/telegram-yamamoto",
+      "destination": "/api/health?yamamoto=telegram"
+    },
+    {
+      "source": "/api/cron-yamamoto-reviews",
+      "destination": "/api/health?yamamoto=cron"
+    },
     {
       "source": "/api/(.*)",
       "destination": "/api/$1"

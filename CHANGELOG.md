@@ -9,12 +9,12 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 ## [2026-11-28] — Bot de Telegram + Gemini para Reseñas de Yamamoto
 
 ### Agregado
-- **Helper Serverless (`api/_yamamotoReviews.js`)**:
+- **Helper Serverless (`api/_yamamotoReviews.js` y `api/_yamamotoHandlers.js`)**:
   - Renovación automática de token OAuth2 de Google Business Profile (`GOOGLE_REFRESH_TOKEN`), lectura de reseñas, publicación de respuestas y generación de borradores con Gemini (`gemini-2.5-flash`).
-- **Webhook Privado de Telegram (`api/telegram-yamamoto.js`)**:
   - Validación por `X-Telegram-Bot-Api-Secret-Token` (`TELEGRAM_WEBHOOK_SECRET`) y `TELEGRAM_ALLOWED_CHAT_IDS`.
   - Comandos `/pendientes`, `/ultimas`, botones inline (`Publicar borrador` / `Otro borrador`) y soporte para respuesta directa vía *Reply* en Telegram.
-- **Cron Diario (`api/cron-yamamoto-reviews.js` y `vercel.json`)**:
+- **Enrutamiento en `api/health.js` y Cron Diario (`vercel.json`)**:
+  - Consolidación en `api/health.js` mediante `rewrites` (`/api/telegram-yamamoto` y `/api/cron-yamamoto-reviews`) para mantener exactamente 12 funciones serverless en el plan Hobby de Vercel.
   - Revisión diaria (`0 14 * * *`, 9:00 AM Cancún) protegida con `CRON_SECRET` para notificar reseñas sin responder.
 - **Plantilla de Entorno (`.env.example`)**:
   - Documentación de las nuevas variables de entorno sin secretos expuestos.

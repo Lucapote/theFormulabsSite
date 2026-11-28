@@ -1,17 +1,17 @@
 # Estado del Proyecto — The Formulab (STATUS.md)
 
 **Última actualización:** 2026-11-28  
-**Fase actual:** Bot de Telegram + Gemini para Reseñas de Yamamoto (`api/telegram-yamamoto.js` y `api/cron-yamamoto-reviews.js`).
+**Fase actual:** Bot de Telegram + Gemini para Reseñas de Yamamoto (`api/health.js` + `api/_yamamotoHandlers.js`) — Desplegado en Producción.
 
 ---
 
 ## 📸 Foto de Hoy (Contexto Operativo)
 
-1. **Integración Telegram + Gemini para Reseñas de Yamamoto (`api/_yamamotoReviews.js`, `api/telegram-yamamoto.js`, `api/cron-yamamoto-reviews.js`, `vercel.json`) — [LISTO PARA DESPLEGAR]**:
-   - Webhook privado de Telegram protegido con `TELEGRAM_WEBHOOK_SECRET` y whitelist `TELEGRAM_ALLOWED_CHAT_IDS`.
+1. **Integración Telegram + Gemini para Reseñas de Yamamoto (`api/_yamamotoReviews.js`, `api/_yamamotoHandlers.js`, `api/health.js`, `vercel.json`) — [100% DESPLEGADO EN PRODUCCIÓN]**:
+   - Consolidado dentro de `api/health.js` vía rewrites en `vercel.json` (`/api/telegram-yamamoto` y `/api/cron-yamamoto-reviews`) para respetar el límite de 12 funciones serverless del plan Hobby de Vercel.
+   - Webhook privado de Telegram registrado en `https://www.theformulab.io/api/telegram-yamamoto`, protegido con `TELEGRAM_WEBHOOK_SECRET` y whitelist `TELEGRAM_ALLOWED_CHAT_IDS`.
    - Comandos `/pendientes`, `/ultimas`, botones inline (`Publicar borrador` / `Otro borrador`) con redacción automática vía Gemini (`gemini-2.5-flash`) y respuesta personalizada vía *Reply* en Telegram.
    - Cron diario en `vercel.json` (`0 14 * * *`, 9:00 AM Cancún) protegido con `CRON_SECRET`.
-   - Pendiente: cargar variables de entorno en Vercel, hacer deploy y registrar el webhook de Telegram (`setWebhook`).
 2. **Página de Política de Privacidad — "TheFormulapp" (`src/pages/TheFormulappPrivacyPage.jsx` y `src/App.jsx`) — [100% COMPLETADO]**:
    - **URL Pública y Directa**: `https://theformulab.io/theformulapp-privacidad`, accesible sin autenticación para cumplir con la publicación de la app de Meta (ID `1988387095189436`).
    - **Contenido Oficial Fiel**: Texto exacto requerido para los permisos de Graph API / Marketing API, conservación, eliminación de datos y contacto.
