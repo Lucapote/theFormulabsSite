@@ -6,8 +6,8 @@ import {
   publishInstagramContainer,
   publishToFacebookPage,
   sendErrorNotificationEmail
-} from "./_metaPublisher.js";
-import handlePublishNow from "./_publishNow.js";
+} from "./_lib/metaPublisher.js";
+import handlePublishNow from "./_lib/publishNow.js";
 
 async function safeUpdatePost(supabase, postId, fields) {
   const { data, error } = await supabase.from("posts").update(fields).eq("id", postId).select();

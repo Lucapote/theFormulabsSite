@@ -1,6 +1,6 @@
-import handleNotifyBooking from "./_notifyBooking.js";
-import handleNotifyLead from "./_notifyLead.js";
-import handleNotifyPaymentUnlocked from "./_notifyPaymentUnlocked.js";
+import handleNotifyBooking from "./_lib/notifyBooking.js";
+import handleNotifyLead from "./_lib/notifyLead.js";
+import handleNotifyPaymentUnlocked from "./_lib/notifyPaymentUnlocked.js";
 
 /**
  * Dispatcher unificado de notificaciones por correo (Resend).

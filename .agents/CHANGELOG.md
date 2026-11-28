@@ -6,6 +6,14 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-28] — Organización de Módulos Internos en `api/_lib/`
+
+### Cambiado
+- **Limpieza estructural de `api/`**: Se agruparon los 9 módulos internos ignorados por Vercel dentro de `api/_lib/` (`metaPublisher.js`, `notifyBooking.js`, `notifyLead.js`, `notifyPaymentUnlocked.js`, `publishNow.js`, `uploadComprobante.js`, `uploadR2.js`, `yamamotoHandlers.js`, `yamamotoReviews.js`).
+- La raíz de `api/` ahora muestra únicamente los 7 endpoints Serverless activos (`7/12`) más la carpeta `_lib/`.
+
+---
+
 ## [2026-11-28] — Conteo Exacto y Límite de 10 Reseñas Pendientes en Bot de Yamamoto
 
 ### Modificado

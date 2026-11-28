@@ -1,4 +1,4 @@
-import { handleTelegramWebhook, handleYamamotoCron } from "./_yamamotoHandlers.js";
+import { handleTelegramWebhook, handleYamamotoCron } from "./_lib/yamamotoHandlers.js";
 
 export default async function handler(req, res) {
   if (req.query?.action === "google-verification") {

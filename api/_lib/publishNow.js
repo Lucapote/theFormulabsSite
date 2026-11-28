@@ -5,7 +5,7 @@ import {
   checkInstagramContainerStatus,
   publishInstagramContainer,
   publishToFacebookPage
-} from "./_metaPublisher.js";
+} from "./metaPublisher.js";
 
 async function verifySupabaseAuth(req) {
   const authHeader = req.headers.authorization || req.headers.Authorization;

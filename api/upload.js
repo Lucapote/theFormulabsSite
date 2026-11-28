@@ -1,5 +1,5 @@
-import handleUploadR2 from "./_uploadR2.js";
-import handleUploadComprobante from "./_uploadComprobante.js";
+import handleUploadR2 from "./_lib/uploadR2.js";
+import handleUploadComprobante from "./_lib/uploadComprobante.js";
 
 export const config = {
   api: {

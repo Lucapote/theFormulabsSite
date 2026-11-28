@@ -10,7 +10,7 @@ import {
   requireEnv,
   starsLabel,
   telegramRequest,
-} from "./_yamamotoReviews.js";
+} from "./yamamotoReviews.js";
 
 const LATEST_REVIEW_SNIPPET_LIMIT = 200;
 const MAX_PENDING_REVIEWS_BATCH = 10;
