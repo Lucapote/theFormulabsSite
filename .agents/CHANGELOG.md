@@ -6,6 +6,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-11-29] — Limpieza de Cron Nativo en `vercel.json` tras Migración a `cron-job.org`
+
+### Eliminado
+- **`vercel.json`**: Se eliminó el bloque `"crons"` (`/api/health?yamamoto=cron`) para evitar ejecuciones duplicadas o fallos de redirección ahora que el reporte diario de Yamamoto corre de forma externa y puntual a las 09:00 AM (`America/Cancun`) en `cron-job.org` contra `https://www.theformulab.io/api/cron-yamamoto-reviews`.
+
+---
+
 ## [2026-11-28] — Botonera Persistente 2x2 en Bot de Telegram de Yamamoto
 
 ### Agregado

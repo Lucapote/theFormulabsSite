@@ -30,12 +30,6 @@
       ]
     }
   ],
-  "crons": [
-    {
-      "path": "/api/health?yamamoto=cron",
-      "schedule": "0 14 * * *"
-    }
-  ],
   "rewrites": [
     {
       "source": "/api/telegram-yamamoto",
