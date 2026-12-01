@@ -6,6 +6,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-01] — Reporte Diario Siempre Activo en Cron de Yamamoto Reviews
+
+### Modificado
+- **`api/_lib/yamamotoReviews.js`**: `fetchYamamotoReviews` ahora calcula `last24hCount` contando las reseñas recibidas en las últimas 24 horas según `createTime` antes de filtrar por pendientes.
+- **`api/_lib/yamamotoHandlers.js`**:
+  - Extracción del helper `sendDraftedReviews` para reutilizar el envío de borradores de Gemini sin duplicar lógica.
+  - `handleYamamotoCron` ahora envía siempre al `primaryChatId` el resumen diario (`☀️ Yamamoto — Reporte Diario`) con reseñas nuevas (24h), calificación promedio, total de reseñas y conteo de pendientes (aunque haya 0), seguido de los borradores de reseñas sin responder si existen.
+
+---
+
 ## [2026-11-29] — Limpieza de Cron Nativo en `vercel.json` tras Migración a `cron-job.org`
 
 ### Eliminado

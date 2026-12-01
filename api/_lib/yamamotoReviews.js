@@ -65,14 +65,19 @@ export async function fetchYamamotoReviews({ onlyUnanswered = false, limit = 10 
     accessToken
   );
 
-  let reviews = data.reviews || [];
-  if (onlyUnanswered) {
-    reviews = reviews.filter((r) => !r.reviewReply);
-  }
+  const allReviews = data.reviews || [];
+  const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
+  const last24hCount = allReviews.filter((r) => {
+    const createdMs = r.createTime ? Date.parse(r.createTime) : NaN;
+    return Number.isFinite(createdMs) && createdMs >= cutoffMs;
+  }).length;
+
+  const reviews = onlyUnanswered ? allReviews.filter((r) => !r.reviewReply) : allReviews;
 
   return {
     averageRating: data.averageRating,
     totalReviewCount: data.totalReviewCount,
+    last24hCount,
     totalMatchingCount: reviews.length,
     reviews: reviews.slice(0, limit),
   };

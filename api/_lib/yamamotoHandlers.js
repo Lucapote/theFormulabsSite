@@ -30,6 +30,14 @@ const MAIN_KEYBOARD = {
   is_persistent: true,
 };
 
+async function sendDraftedReviews(chatId, reviews) {
+  const drafts = await Promise.all(reviews.map((review) => draftYamamotoReply(review)));
+  for (let i = 0; i < reviews.length; i += 1) {
+    const payload = buildReviewTelegramMessage(reviews[i], drafts[i]);
+    await telegramRequest("sendMessage", { chat_id: chatId, ...payload });
+  }
+}
+
 async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) {
   const { reviews, totalMatchingCount, averageRating, totalReviewCount } = await fetchYamamotoReviews({
     onlyUnanswered: true,
@@ -58,11 +66,7 @@ async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) 
     reply_markup: MAIN_KEYBOARD,
   });
 
-  const drafts = await Promise.all(reviews.map((review) => draftYamamotoReply(review)));
-  for (let i = 0; i < reviews.length; i += 1) {
-    const payload = buildReviewTelegramMessage(reviews[i], drafts[i]);
-    await telegramRequest("sendMessage", { chat_id: chatId, ...payload });
-  }
+  await sendDraftedReviews(chatId, reviews);
 
   return { totalMatchingCount, sent: reviews.length };
 }
@@ -291,11 +295,39 @@ export async function handleYamamotoCron(req, res) {
       throw new Error("TELEGRAM_ALLOWED_CHAT_IDS no tiene chat IDs válidos.");
     }
 
-    const { totalMatchingCount, sent } = await sendPendingReviewsBatch(primaryChatId, {
-      notifyWhenEmpty: false,
+    const { reviews, totalMatchingCount, last24hCount, averageRating, totalReviewCount } =
+      await fetchYamamotoReviews({
+        onlyUnanswered: true,
+        limit: MAX_PENDING_REVIEWS_BATCH,
+      });
+
+    const pendingLine =
+      totalMatchingCount > reviews.length
+        ? `• Sin responder: ${totalMatchingCount} (mostrando ${reviews.length})`
+        : `• Sin responder: ${totalMatchingCount}`;
+
+    await telegramRequest("sendMessage", {
+      chat_id: primaryChatId,
+      text: [
+        "☀️ Yamamoto — Reporte Diario",
+        "",
+        `• Reseñas nuevas (últimas 24h): ${last24hCount}`,
+        `• Calificación promedio: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} totales)`,
+        pendingLine,
+      ].join("\n"),
+      reply_markup: MAIN_KEYBOARD,
     });
 
-    return res.status(200).json({ ok: true, pending: totalMatchingCount, notified: sent });
+    if (reviews.length > 0) {
+      await sendDraftedReviews(primaryChatId, reviews);
+    }
+
+    return res.status(200).json({
+      ok: true,
+      last24h: last24hCount,
+      pending: totalMatchingCount,
+      notified: reviews.length,
+    });
   } catch (err) {
     console.error("Error en cron-yamamoto-reviews:", err);
     return res.status(500).json({ ok: false, error: err.message });

@@ -1,7 +1,7 @@
 # Estado del Proyecto — The Formulab (STATUS.md)
 
-**Última actualización:** 2026-11-29  
-**Fase actual:** Optimización de funciones Serverless en `api/` para Vercel Hobby (7/12 activas) y crons externos en `cron-job.org`.
+**Última actualización:** 2026-12-01  
+**Fase actual:** Reporte diario de Yamamoto Reviews actualizado para enviarse siempre a las 9:00 AM con conteo de últimas 24h, promedio, total y borradores pendientes.
 
 ---
 
