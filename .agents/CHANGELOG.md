@@ -6,6 +6,14 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-01] — Antigüedad Relativa en Reseñas de Yamamoto Reviews Bot
+
+### Agregado
+- **`api/_lib/yamamotoReviews.js`**: Nueva función reutilizable `formatReviewAge(isoDate)` para mostrar el tiempo transcurrido en español (`hace X min`, `hace X horas`, `hace X días`, `hace X semanas`, `hace X meses`, `hace X años`) e integración en `buildReviewTelegramMessage`.
+- **`api/_lib/yamamotoHandlers.js`**: Inclusión de la antigüedad relativa en la vista `📊 Últimas` (`handleLatestReviews`).
+
+---
+
 ## [2026-12-01] — Reporte Diario Siempre Activo en Cron de Yamamoto Reviews
 
 ### Modificado

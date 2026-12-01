@@ -172,13 +172,40 @@ export async function telegramRequest(method, payload) {
   return data.result;
 }
 
+export function formatReviewAge(isoDate) {
+  if (!isoDate) return "";
+  const timestamp = Date.parse(isoDate);
+  if (!Number.isFinite(timestamp)) return "";
+
+  const diffMinutes = Math.floor(Math.max(0, Date.now() - timestamp) / 60000);
+  if (diffMinutes < 1) return "hace un momento";
+  if (diffMinutes < 60) return `hace ${diffMinutes} min`;
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `hace ${diffHours} ${diffHours === 1 ? "hora" : "horas"}`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `hace ${diffDays} ${diffDays === 1 ? "día" : "días"}`;
+
+  const diffWeeks = Math.floor(diffDays / 7);
+  if (diffDays < 30) return `hace ${diffWeeks} ${diffWeeks === 1 ? "semana" : "semanas"}`;
+
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffDays < 365) return `hace ${diffMonths} ${diffMonths === 1 ? "mes" : "meses"}`;
+
+  const diffYears = Math.floor(diffDays / 365);
+  return `hace ${diffYears} ${diffYears === 1 ? "año" : "años"}`;
+}
+
 export function buildReviewTelegramMessage(review, draft) {
   const name = review.reviewer?.displayName || "Cliente";
   const stars = starsLabel(review.starRating);
+  const age = formatReviewAge(review.createTime);
+  const header = age ? `🍣 Reseña de ${name} (${stars}) · ${age}` : `🍣 Reseña de ${name} (${stars})`;
   const comment = cleanReviewComment(review.comment) || "(Solo calificación sin texto)";
 
   const text = [
-    `🍣 Reseña de ${name} (${stars})`,
+    header,
     "",
     comment,
     "",

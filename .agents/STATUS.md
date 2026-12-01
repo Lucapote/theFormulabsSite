@@ -1,7 +1,7 @@
 # Estado del Proyecto — The Formulab (STATUS.md)
 
 **Última actualización:** 2026-12-01  
-**Fase actual:** Reporte diario de Yamamoto Reviews actualizado para enviarse siempre a las 9:00 AM con conteo de últimas 24h, promedio, total y borradores pendientes.
+**Fase actual:** Bot de Yamamoto Reviews con reporte diario 24h y antigüedad relativa en cada reseña.
 
 ---
 

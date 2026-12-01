@@ -4,6 +4,7 @@ import {
   cleanReviewComment,
   draftYamamotoReply,
   fetchYamamotoReviews,
+  formatReviewAge,
   getAllowedChatIds,
   parseReviewMessage,
   replyToYamamotoReview,
@@ -113,7 +114,9 @@ async function handleLatestReviews(chatId) {
         compact.length > LATEST_REVIEW_SNIPPET_LIMIT
           ? `${compact.slice(0, LATEST_REVIEW_SNIPPET_LIMIT)}...`
           : compact;
-      return `${status} ${r.reviewer?.displayName || "Cliente"} (${starsLabel(r.starRating)})\n"${snippet}"`;
+      const age = formatReviewAge(r.createTime);
+      const ageSuffix = age ? ` · ${age}` : "";
+      return `${status} ${r.reviewer?.displayName || "Cliente"} (${starsLabel(r.starRating)})${ageSuffix}\n"${snippet}"`;
     }),
   ];
 
