@@ -19,6 +19,11 @@ import {
   fetchTripAdvisorReviews24h,
 } from "./tripadvisorImap.js";
 import { fetchGmailReviewsSummary } from "./gmailImapReviews.js";
+import {
+  getPlatformTotals,
+  saveDailySnapshots,
+  saveExternalReviews,
+} from "./reviewsStorage.js";
 
 const LATEST_REVIEW_SNIPPET_LIMIT = 200;
 const MAX_PENDING_REVIEWS_BATCH = 10;
@@ -433,6 +438,44 @@ export async function handleYamamotoCron(req, res) {
       ]);
 
     const { opentableReviews, tripadvisorRatings } = gmailData;
+    const tripadvisorItems = tripadvisorRatings.map((rating, idx) => ({
+      author: `Tripadvisor #${idx + 1}`,
+      reviewDate: new Date().toISOString().slice(0, 10),
+      rating: rating || null,
+      comment: null,
+    }));
+
+    await Promise.all([
+      saveExternalReviews(opentableReviews, "opentable"),
+      saveExternalReviews(tripadvisorItems, "tripadvisor"),
+    ]);
+
+    const [otTotals, taTotals] = await Promise.all([
+      getPlatformTotals("opentable"),
+      getPlatformTotals("tripadvisor"),
+    ]);
+
+    await saveDailySnapshots([
+      {
+        platform: "google",
+        totalCount: totalReviewCount,
+        averageRating: Number(averageRating || 0),
+        new24hCount: last24hCount,
+      },
+      {
+        platform: "opentable",
+        totalCount: otTotals.totalCount,
+        averageRating: otTotals.averageRating,
+        new24hCount: opentableReviews.length,
+      },
+      {
+        platform: "tripadvisor",
+        totalCount: taTotals.totalCount,
+        averageRating: taTotals.averageRating,
+        new24hCount: tripadvisorRatings.length,
+      },
+    ]);
+
     const taRatingsText = tripadvisorRatings.filter(Boolean).map((r) => `${r}★`).join(", ");
     const taValue =
       tripadvisorRatings.length > 0
@@ -449,9 +492,15 @@ export async function handleYamamotoCron(req, res) {
       "",
       "<b>🍽️ OpenTable</b>",
       `• Nuevas (24h): <b>${opentableReviews.length}</b>`,
+      ...(otTotals.totalCount > 0
+        ? [`• Promedio: <b>${Number(otTotals.averageRating).toFixed(1)} ★</b> (${otTotals.totalCount} totales)`]
+        : []),
       "",
       "<b>🦉 Tripadvisor</b>",
       `• Nuevas (24h): ${taValue}`,
+      ...(taTotals.totalCount > 0
+        ? [`• Promedio: <b>${Number(taTotals.averageRating).toFixed(1)} ★</b> (${taTotals.totalCount} totales)`]
+        : []),
     ];
 
     const inlineButtons = [];

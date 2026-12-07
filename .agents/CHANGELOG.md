@@ -42,6 +42,15 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-07] — Base de Datos Histórica de Reseñas, Baselines y Promedios (Google + OpenTable + Tripadvisor)
+
+### Agregado
+- **`supabase/migrations/20261207_yamamoto_reviews_tracking.sql`**: Tablas `review_platform_baselines`, `external_reviews` (con `external_hash` único para idempotencia) y `review_daily_snapshots` con RLS estricto.
+- **`api/_lib/reviewsStorage.js`**: Persistencia de reseñas externas, cálculo de promedio ponderado (`baseline + nuevas`) y guardado de snapshots diarios para las 3 plataformas.
+- **`api/_lib/yamamotoHandlers.js`**: Integración en `handleYamamotoCron` para guardar historial diario y mostrar el promedio y total acumulado de Google, OpenTable y Tripadvisor en el reporte de Telegram.
+
+---
+
 ## [2026-12-07] — Reporte Diario Unificado en Un Solo Mensaje con Formato HTML
 
 ### Modificado
