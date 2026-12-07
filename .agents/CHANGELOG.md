@@ -6,6 +6,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-06] — Botones Bajo Demanda en Reporte Diario (Cero Tokens a las 9:00 AM)
+
+### Modificado
+- **`api/_lib/tripadvisorImap.js`**: Nuevo helper `countTripAdvisorEmails24h()` para contar correos de Tripadvisor por IMAP sin consumir tokens de Gemini.
+- **`api/_lib/yamamotoHandlers.js`**:
+  - `handleYamamotoCron` ahora envía únicamente el resumen diario con botones inline (`⏳ Ver Google (X)` y `🦉 Ver Tripadvisor (Y)`) cuando hay elementos disponibles, sin generar borradores automáticamente.
+  - `handleCallbackQuery` ahora procesa `cron_google` y `cron_ta` para generar y enviar los borradores con Gemini solo bajo demanda al tocar el botón.
+
+---
+
 ## [2026-12-06] — Lectura de Reseñas de Tripadvisor vía Gmail IMAP en Reporte Diario
 
 ### Agregado

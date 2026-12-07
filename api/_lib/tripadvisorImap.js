@@ -54,6 +54,35 @@ Responde ÚNICAMENTE con un JSON válido (sin markdown ni bloques de código) co
   return parsed;
 }
 
+export async function countTripAdvisorEmails24h() {
+  const user = process.env.GMAIL_IMAP_USER?.trim();
+  const pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
+
+  if (!user || !pass) {
+    return { configured: false, totalEmails24h: 0 };
+  }
+
+  const client = new ImapFlow({
+    host: "imap.gmail.com",
+    port: 993,
+    secure: true,
+    auth: { user, pass },
+    logger: false,
+  });
+
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  await client.connect();
+  const lock = await client.getMailboxLock("INBOX");
+
+  try {
+    const uids = await client.search({ from: "tripadvisor", since });
+    return { configured: true, totalEmails24h: uids.length };
+  } finally {
+    lock.release();
+    await client.logout();
+  }
+}
+
 export async function fetchTripAdvisorReviews24h() {
   const user = process.env.GMAIL_IMAP_USER?.trim();
   const pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");

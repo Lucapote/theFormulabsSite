@@ -14,6 +14,7 @@ import {
 } from "./yamamotoReviews.js";
 import {
   buildTripAdvisorTelegramMessage,
+  countTripAdvisorEmails24h,
   fetchTripAdvisorReviews24h,
 } from "./tripadvisorImap.js";
 
@@ -136,6 +137,39 @@ async function handleCallbackQuery(callbackQuery) {
   const messageId = callbackQuery.message?.message_id;
   const messageText = callbackQuery.message?.text || "";
   const action = callbackQuery.data;
+
+  if (action === "cron_google") {
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "Cargando reseñas de Google...",
+    });
+    await sendPendingReviewsBatch(chatId, { notifyWhenEmpty: true });
+    return;
+  }
+
+  if (action === "cron_ta") {
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "Analizando correos de Tripadvisor...",
+    });
+    const tripadvisor = await fetchTripAdvisorReviews24h();
+    if (!tripadvisor.reviews.length) {
+      await telegramRequest("sendMessage", {
+        chat_id: chatId,
+        text: "✅ No hay reseñas nuevas de Tripadvisor en las últimas 24 horas.",
+        reply_markup: MAIN_KEYBOARD,
+      });
+      return;
+    }
+    for (const taReview of tripadvisor.reviews) {
+      await telegramRequest("sendMessage", {
+        chat_id: chatId,
+        text: buildTripAdvisorTelegramMessage(taReview),
+        reply_markup: MAIN_KEYBOARD,
+      });
+    }
+    return;
+  }
 
   const { reviewId, draft } = parseReviewMessage(messageText);
   if (!reviewId) {
@@ -302,58 +336,55 @@ export async function handleYamamotoCron(req, res) {
       throw new Error("TELEGRAM_ALLOWED_CHAT_IDS no tiene chat IDs válidos.");
     }
 
-    const [{ reviews, totalMatchingCount, last24hCount, averageRating, totalReviewCount }, tripadvisor] =
+    const [{ totalMatchingCount, last24hCount, averageRating, totalReviewCount }, tripadvisor] =
       await Promise.all([
         fetchYamamotoReviews({
           onlyUnanswered: true,
-          limit: MAX_PENDING_REVIEWS_BATCH,
+          limit: 1,
         }),
-        fetchTripAdvisorReviews24h().catch((err) => {
-          console.error("Error leyendo Tripadvisor IMAP:", err.message);
-          return { configured: true, totalEmails24h: 0, reviews: [], error: err.message };
+        countTripAdvisorEmails24h().catch((err) => {
+          console.error("Error contando Tripadvisor IMAP:", err.message);
+          return { configured: true, totalEmails24h: 0, error: err.message };
         }),
       ]);
-
-    const pendingLine =
-      totalMatchingCount > reviews.length
-        ? `• Sin responder Google: ${totalMatchingCount} (mostrando ${reviews.length})`
-        : `• Sin responder Google: ${totalMatchingCount}`;
 
     const summaryLines = [
       "☀️ Yamamoto — Reporte Diario",
       "",
       `• Reseñas nuevas Google (últimas 24h): ${last24hCount}`,
       ...(tripadvisor.configured
-        ? [`• Reseñas nuevas Tripadvisor (últimas 24h): ${tripadvisor.reviews.length}`]
+        ? [`• Correos Tripadvisor (últimas 24h): ${tripadvisor.totalEmails24h}`]
         : []),
       `• Calificación promedio Google: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} totales)`,
-      pendingLine,
+      `• Sin responder Google: ${totalMatchingCount}`,
     ];
+
+    const inlineButtons = [];
+    if (totalMatchingCount > 0) {
+      inlineButtons.push({
+        text: `⏳ Ver Google (${totalMatchingCount})`,
+        callback_data: "cron_google",
+      });
+    }
+    if (tripadvisor.totalEmails24h > 0) {
+      inlineButtons.push({
+        text: `🦉 Ver Tripadvisor (${tripadvisor.totalEmails24h})`,
+        callback_data: "cron_ta",
+      });
+    }
 
     await telegramRequest("sendMessage", {
       chat_id: primaryChatId,
       text: summaryLines.join("\n"),
-      reply_markup: MAIN_KEYBOARD,
+      reply_markup:
+        inlineButtons.length > 0 ? { inline_keyboard: [inlineButtons] } : MAIN_KEYBOARD,
     });
-
-    if (reviews.length > 0) {
-      await sendDraftedReviews(primaryChatId, reviews);
-    }
-
-    for (const taReview of tripadvisor.reviews) {
-      await telegramRequest("sendMessage", {
-        chat_id: primaryChatId,
-        text: buildTripAdvisorTelegramMessage(taReview),
-        reply_markup: MAIN_KEYBOARD,
-      });
-    }
 
     return res.status(200).json({
       ok: true,
       last24h: last24hCount,
-      tripadvisor24h: tripadvisor.reviews.length,
+      tripadvisorEmails24h: tripadvisor.totalEmails24h,
       pending: totalMatchingCount,
-      notified: reviews.length + tripadvisor.reviews.length,
     });
   } catch (err) {
     console.error("Error en cron-yamamoto-reviews:", err);
