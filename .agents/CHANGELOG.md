@@ -42,6 +42,18 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-07] — Botonera Inferior Multi-Plataforma (Google + OpenTable + Tripadvisor)
+
+### Modificado
+- **`api/_lib/reviewsStorage.js`**: Nueva función `getLatestExternalReviews` para consultar las últimas reseñas de OpenTable y Tripadvisor desde Supabase.
+- **`api/_lib/yamamotoHandlers.js`**:
+  - `⏳ Pendientes`: Muestra reseñas sin responder de Google + OpenTable.
+  - `📊 Últimas`: Muestra las últimas 5 de Google + las últimas de OpenTable y Tripadvisor.
+  - `⭐ Promedio`: Muestra el promedio y total acumulado de las 3 plataformas (`Google`, `OpenTable`, `Tripadvisor`).
+  - `☀️ Reporte`: Nuevo 4to botón en reemplazo de `🦉 Tripadvisor` para solicitar el reporte unificado completo al instante.
+
+---
+
 ## [2026-12-07] — Botón "Marcar respondida" en OpenTable y Corte por Fecha de Baseline
 
 ### Agregado

@@ -155,3 +155,21 @@ export async function markExternalReviewReplied(hashPrefix) {
   }
   return true;
 }
+
+export async function getLatestExternalReviews(limit = 5) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from("external_reviews")
+    .select("platform, author, rating, comment, review_date, is_replied")
+    .eq("business_slug", BUSINESS_SLUG)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error("Error leyendo últimas external_reviews:", error.message);
+    return [];
+  }
+  return data || [];
+}

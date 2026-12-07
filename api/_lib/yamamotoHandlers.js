@@ -22,6 +22,7 @@ import { fetchGmailReviewsSummary } from "./gmailImapReviews.js";
 import {
   buildExternalHash,
   filterUnrepliedReviews,
+  getLatestExternalReviews,
   getPlatformTotals,
   markExternalReviewReplied,
   saveDailySnapshots,
@@ -34,13 +35,13 @@ const MAX_PENDING_REVIEWS_BATCH = 10;
 const BTN_PENDING = "⏳ Pendientes";
 const BTN_LATEST = "📊 Últimas";
 const BTN_STATS = "⭐ Promedio";
-const BTN_TRIPADVISOR = "🦉 Tripadvisor";
-const MENU_BUTTON_TEXTS = new Set([BTN_PENDING, BTN_LATEST, BTN_STATS, BTN_TRIPADVISOR]);
+const BTN_REPORT = "☀️ Reporte";
+const MENU_BUTTON_TEXTS = new Set([BTN_PENDING, BTN_LATEST, BTN_STATS, BTN_REPORT]);
 
 const MAIN_KEYBOARD = {
   keyboard: [
     [{ text: BTN_PENDING }, { text: BTN_LATEST }],
-    [{ text: BTN_STATS }, { text: BTN_TRIPADVISOR }],
+    [{ text: BTN_STATS }, { text: BTN_REPORT }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -92,37 +93,67 @@ async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) 
 
 async function handlePendingReviews(chatId) {
   await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
-  await sendPendingReviewsBatch(chatId, { notifyWhenEmpty: true });
+  const [googleRes, gmailData] = await Promise.all([
+    sendPendingReviewsBatch(chatId, { notifyWhenEmpty: false }),
+    fetchGmailReviewsSummary(),
+  ]);
+  const pendingOt = await filterUnrepliedReviews(gmailData.opentableReviews, "opentable");
+
+  for (const ot of pendingOt) {
+    const stars = "★".repeat(ot.rating) + "☆".repeat(Math.max(0, 5 - ot.rating));
+    const dateSuffix = ot.reviewDate ? ` · ${ot.reviewDate}` : "";
+    const hashPrefix = buildExternalHash("opentable", ot).slice(0, 16);
+    const row1 = [{ text: "💬 Sugerir respuesta", callback_data: "ot_draft" }];
+    if (ot.url) row1.push({ text: "🔗 Ver en OpenTable", url: ot.url });
+    const row2 = [{ text: "✅ Marcar respondida", callback_data: `ot_done:${hashPrefix}` }];
+    await telegramRequest("sendMessage", {
+      chat_id: chatId,
+      text: `🍽️ Reseña OpenTable de ${ot.author} (${stars})${dateSuffix}\n\n${ot.comment}`,
+      reply_markup: { inline_keyboard: [row1, row2] },
+    });
+  }
+
+  if (googleRes.sent === 0 && pendingOt.length === 0) {
+    await telegramRequest("sendMessage", {
+      chat_id: chatId,
+      text: "✅ 0 reseñas sin responder en Google ni OpenTable.",
+      reply_markup: MAIN_KEYBOARD,
+    });
+  }
 }
 
 async function handleStatsSummary(chatId) {
   await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
-  const { totalMatchingCount, averageRating, totalReviewCount } = await fetchYamamotoReviews({
-    onlyUnanswered: true,
-    limit: 1,
-  });
+  const [{ totalMatchingCount, averageRating, totalReviewCount }, otTotals, taTotals] =
+    await Promise.all([
+      fetchYamamotoReviews({ onlyUnanswered: true, limit: 1 }),
+      getPlatformTotals("opentable"),
+      getPlatformTotals("tripadvisor"),
+    ]);
 
   await telegramRequest("sendMessage", {
     chat_id: chatId,
+    parse_mode: "HTML",
     text: [
-      "⭐ Yamamoto — Resumen",
+      "<b>⭐ Yamamoto — Promedio General</b>",
       "",
-      `• Calificación promedio: ${Number(averageRating).toFixed(1)} ★`,
-      `• Total de reseñas: ${totalReviewCount}`,
-      `• Sin responder: ${totalMatchingCount}`,
+      `<b>📍 Google:</b> <b>${Number(averageRating).toFixed(1)} ★</b> (${totalReviewCount} totales · ${totalMatchingCount} sin responder)`,
+      `<b>🍽️ OpenTable:</b> <b>${Number(otTotals.averageRating).toFixed(1)} ★</b> (${otTotals.totalCount} totales)`,
+      `<b>🦉 Tripadvisor:</b> <b>${Number(taTotals.averageRating).toFixed(1)} ★</b> (${taTotals.totalCount} totales)`,
     ].join("\n"),
     reply_markup: MAIN_KEYBOARD,
   });
 }
 
 async function handleLatestReviews(chatId) {
-  const { reviews, averageRating, totalReviewCount } = await fetchYamamotoReviews({
-    onlyUnanswered: false,
-    limit: 5,
-  });
+  const [{ reviews, averageRating, totalReviewCount }, externalLatest] = await Promise.all([
+    fetchYamamotoReviews({ onlyUnanswered: false, limit: 5 }),
+    getLatestExternalReviews(5),
+  ]);
 
   const lines = [
-    `📊 Yamamoto: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} reseñas)`,
+    `<b>📊 Yamamoto — Últimas Reseñas</b>`,
+    `📍 Google: <b>${Number(averageRating).toFixed(1)} ★</b> (${totalReviewCount} totales)`,
     "",
     ...reviews.map((r) => {
       const status = r.reviewReply ? "✅" : "⏳";
@@ -138,8 +169,21 @@ async function handleLatestReviews(chatId) {
     }),
   ];
 
+  if (externalLatest.length > 0) {
+    lines.push("", "<b>🍽️ OpenTable & 🦉 Tripadvisor</b>");
+    for (const ext of externalLatest) {
+      const icon = ext.platform === "opentable" ? "🍽️" : "🦉";
+      const status = ext.is_replied ? "✅" : "⏳";
+      const stars = ext.rating ? "★".repeat(ext.rating) : "—";
+      const dateSuffix = ext.review_date ? ` · ${ext.review_date}` : "";
+      const snippet = ext.comment ? `\n"${ext.comment.slice(0, LATEST_REVIEW_SNIPPET_LIMIT)}"` : "";
+      lines.push(`${status} ${icon} ${ext.author || "Cliente"} (${stars})${dateSuffix}${snippet}`);
+    }
+  }
+
   await telegramRequest("sendMessage", {
     chat_id: chatId,
+    parse_mode: "HTML",
     text: lines.join("\n"),
     reply_markup: MAIN_KEYBOARD,
   });
@@ -381,7 +425,10 @@ export async function handleTelegramWebhook(req, res) {
       await handleLatestReviews(chatId);
     } else if (text.startsWith("/promedio") || text === BTN_STATS) {
       await handleStatsSummary(chatId);
-    } else if (text.startsWith("/tripadvisor") || text === BTN_TRIPADVISOR) {
+    } else if (text.startsWith("/reporte") || text === BTN_REPORT) {
+      await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+      await sendDailyReportToChat(chatId);
+    } else if (text.startsWith("/tripadvisor")) {
       await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
       const tripadvisor = await fetchTripAdvisorReviews24h();
       if (!tripadvisor.reviews.length) {
@@ -408,8 +455,8 @@ export async function handleTelegramWebhook(req, res) {
           "Usa los botones de abajo o los comandos:",
           `• ${BTN_PENDING} (/pendientes) — Ver reseñas sin responder (0 tokens hasta pedir borrador)`,
           `• ${BTN_LATEST} (/ultimas) — Ver las últimas 5 reseñas`,
-          `• ${BTN_STATS} (/promedio) — Ver calificación promedio y total sin responder`,
-          `• ${BTN_TRIPADVISOR} (/tripadvisor) — Ver reseñas de Tripadvisor (últimas 24h)`,
+          `• ${BTN_STATS} (/promedio) — Ver calificación promedio de Google, OpenTable y Tripadvisor`,
+          `• ${BTN_REPORT} (/reporte) — Pedir el reporte unificado completo al instante`,
           "• Haz Reply a cualquier reseña con tu texto para publicarlo directo.",
         ].join("\n"),
         reply_markup: MAIN_KEYBOARD,
@@ -432,6 +479,120 @@ export async function handleTelegramWebhook(req, res) {
   }
 }
 
+async function sendDailyReportToChat(chatId) {
+  const [{ totalMatchingCount, last24hCount, averageRating, totalReviewCount }, gmailData] =
+    await Promise.all([
+      fetchYamamotoReviews({
+        onlyUnanswered: true,
+        limit: 1,
+      }),
+      fetchGmailReviewsSummary(),
+    ]);
+
+  const { opentableReviews, tripadvisorRatings } = gmailData;
+  const tripadvisorItems = tripadvisorRatings.map((rating, idx) => ({
+    author: `Tripadvisor #${idx + 1}`,
+    reviewDate: new Date().toISOString().slice(0, 10),
+    rating: rating || null,
+    comment: null,
+  }));
+
+  await Promise.all([
+    saveExternalReviews(opentableReviews, "opentable"),
+    saveExternalReviews(tripadvisorItems, "tripadvisor"),
+  ]);
+
+  const [otTotals, taTotals, pendingOt] = await Promise.all([
+    getPlatformTotals("opentable"),
+    getPlatformTotals("tripadvisor"),
+    filterUnrepliedReviews(opentableReviews, "opentable"),
+  ]);
+
+  await saveDailySnapshots([
+    {
+      platform: "google",
+      totalCount: totalReviewCount,
+      averageRating: Number(averageRating || 0),
+      new24hCount: last24hCount,
+    },
+    {
+      platform: "opentable",
+      totalCount: otTotals.totalCount,
+      averageRating: otTotals.averageRating,
+      new24hCount: opentableReviews.length,
+    },
+    {
+      platform: "tripadvisor",
+      totalCount: taTotals.totalCount,
+      averageRating: taTotals.averageRating,
+      new24hCount: tripadvisorRatings.length,
+    },
+  ]);
+
+  const taRatingsText = tripadvisorRatings.filter(Boolean).map((r) => `${r}★`).join(", ");
+  const taValue =
+    tripadvisorRatings.length > 0
+      ? `<b>${tripadvisorRatings.length}</b>${taRatingsText ? ` (${taRatingsText})` : ""}`
+      : "<b>0</b>";
+
+  const summaryLines = [
+    "<b>☀️ Yamamoto — Reporte Diario</b>",
+    "",
+    "<b>📍 Google</b>",
+    `• Nuevas (24h): <b>${last24hCount}</b>`,
+    `• Sin responder: <b>${totalMatchingCount}</b>`,
+    `• Promedio: <b>${Number(averageRating).toFixed(1)} ★</b> (${totalReviewCount} totales)`,
+    "",
+    "<b>🍽️ OpenTable</b>",
+    `• Nuevas (24h): <b>${opentableReviews.length}</b>`,
+    ...(otTotals.totalCount > 0
+      ? [`• Promedio: <b>${Number(otTotals.averageRating).toFixed(1)} ★</b> (${otTotals.totalCount} totales)`]
+      : []),
+    "",
+    "<b>🦉 Tripadvisor</b>",
+    `• Nuevas (24h): ${taValue}`,
+    ...(taTotals.totalCount > 0
+      ? [`• Promedio: <b>${Number(taTotals.averageRating).toFixed(1)} ★</b> (${taTotals.totalCount} totales)`]
+      : []),
+  ];
+
+  const inlineButtons = [];
+  if (totalMatchingCount > 0) {
+    inlineButtons.push({
+      text: `⏳ Ver Google (${totalMatchingCount})`,
+      callback_data: "cron_google",
+    });
+  }
+  if (pendingOt.length > 0) {
+    inlineButtons.push({
+      text: `🍽️ Ver OpenTable (${pendingOt.length})`,
+      callback_data: "cron_ot",
+    });
+  }
+  if (tripadvisorRatings.length > 0) {
+    inlineButtons.push({
+      text: `🦉 Ver Tripadvisor (${tripadvisorRatings.length})`,
+      callback_data: "cron_ta",
+    });
+  }
+
+  await telegramRequest("sendMessage", {
+    chat_id: chatId,
+    text: summaryLines.join("\n"),
+    parse_mode: "HTML",
+    reply_markup:
+      inlineButtons.length > 0 ? { inline_keyboard: [inlineButtons] } : MAIN_KEYBOARD,
+  });
+
+  return {
+    ok: true,
+    last24h: last24hCount,
+    opentable24h: opentableReviews.length,
+    tripadvisor24h: tripadvisorRatings.length,
+    pending: totalMatchingCount,
+  };
+}
+
 export async function handleYamamotoCron(req, res) {
   if (req.method !== "GET" && req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed" });
@@ -449,117 +610,8 @@ export async function handleYamamotoCron(req, res) {
       throw new Error("TELEGRAM_ALLOWED_CHAT_IDS no tiene chat IDs válidos.");
     }
 
-    const [{ totalMatchingCount, last24hCount, averageRating, totalReviewCount }, gmailData] =
-      await Promise.all([
-        fetchYamamotoReviews({
-          onlyUnanswered: true,
-          limit: 1,
-        }),
-        fetchGmailReviewsSummary(),
-      ]);
-
-    const { opentableReviews, tripadvisorRatings } = gmailData;
-    const tripadvisorItems = tripadvisorRatings.map((rating, idx) => ({
-      author: `Tripadvisor #${idx + 1}`,
-      reviewDate: new Date().toISOString().slice(0, 10),
-      rating: rating || null,
-      comment: null,
-    }));
-
-    await Promise.all([
-      saveExternalReviews(opentableReviews, "opentable"),
-      saveExternalReviews(tripadvisorItems, "tripadvisor"),
-    ]);
-
-    const [otTotals, taTotals, pendingOt] = await Promise.all([
-      getPlatformTotals("opentable"),
-      getPlatformTotals("tripadvisor"),
-      filterUnrepliedReviews(opentableReviews, "opentable"),
-    ]);
-
-    await saveDailySnapshots([
-      {
-        platform: "google",
-        totalCount: totalReviewCount,
-        averageRating: Number(averageRating || 0),
-        new24hCount: last24hCount,
-      },
-      {
-        platform: "opentable",
-        totalCount: otTotals.totalCount,
-        averageRating: otTotals.averageRating,
-        new24hCount: opentableReviews.length,
-      },
-      {
-        platform: "tripadvisor",
-        totalCount: taTotals.totalCount,
-        averageRating: taTotals.averageRating,
-        new24hCount: tripadvisorRatings.length,
-      },
-    ]);
-
-    const taRatingsText = tripadvisorRatings.filter(Boolean).map((r) => `${r}★`).join(", ");
-    const taValue =
-      tripadvisorRatings.length > 0
-        ? `<b>${tripadvisorRatings.length}</b>${taRatingsText ? ` (${taRatingsText})` : ""}`
-        : "<b>0</b>";
-
-    const summaryLines = [
-      "<b>☀️ Yamamoto — Reporte Diario</b>",
-      "",
-      "<b>📍 Google</b>",
-      `• Nuevas (24h): <b>${last24hCount}</b>`,
-      `• Sin responder: <b>${totalMatchingCount}</b>`,
-      `• Promedio: <b>${Number(averageRating).toFixed(1)} ★</b> (${totalReviewCount} totales)`,
-      "",
-      "<b>🍽️ OpenTable</b>",
-      `• Nuevas (24h): <b>${opentableReviews.length}</b>`,
-      ...(otTotals.totalCount > 0
-        ? [`• Promedio: <b>${Number(otTotals.averageRating).toFixed(1)} ★</b> (${otTotals.totalCount} totales)`]
-        : []),
-      "",
-      "<b>🦉 Tripadvisor</b>",
-      `• Nuevas (24h): ${taValue}`,
-      ...(taTotals.totalCount > 0
-        ? [`• Promedio: <b>${Number(taTotals.averageRating).toFixed(1)} ★</b> (${taTotals.totalCount} totales)`]
-        : []),
-    ];
-
-    const inlineButtons = [];
-    if (totalMatchingCount > 0) {
-      inlineButtons.push({
-        text: `⏳ Ver Google (${totalMatchingCount})`,
-        callback_data: "cron_google",
-      });
-    }
-    if (pendingOt.length > 0) {
-      inlineButtons.push({
-        text: `🍽️ Ver OpenTable (${pendingOt.length})`,
-        callback_data: "cron_ot",
-      });
-    }
-    if (tripadvisorRatings.length > 0) {
-      inlineButtons.push({
-        text: `🦉 Ver Tripadvisor (${tripadvisorRatings.length})`,
-        callback_data: "cron_ta",
-      });
-    }
-
-    await telegramRequest("sendMessage", {
-      chat_id: primaryChatId,
-      text: summaryLines.join("\n"),
-      parse_mode: "HTML",
-      reply_markup:
-        inlineButtons.length > 0 ? { inline_keyboard: [inlineButtons] } : MAIN_KEYBOARD,
-    });
-
-    return res.status(200).json({
-      ok: true,
-      last24h: last24hCount,
-      opentable24h: opentableReviews.length,
-      tripadvisor24h: tripadvisorRatings.length,
-      pending: totalMatchingCount,
-    });
+    const result = await sendDailyReportToChat(primaryChatId);
+    return res.status(200).json(result);
   } catch (err) {
     console.error("Error en cron-yamamoto-reviews:", err);
     return res.status(500).json({ ok: false, error: err.message });
