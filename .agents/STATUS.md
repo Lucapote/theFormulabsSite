@@ -1,7 +1,7 @@
 # Estado del Proyecto — The Formulab (STATUS.md)
 
-**Última actualización:** 2026-12-01  
-**Fase actual:** Bot de Yamamoto Reviews con reporte diario 24h y antigüedad relativa en cada reseña.
+**Última actualización:** 2026-12-06  
+**Fase actual:** Integración de lectura de reseñas de Tripadvisor vía Gmail IMAP + Gemini en el reporte diario de Yamamoto.
 
 ---
 

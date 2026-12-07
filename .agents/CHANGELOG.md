@@ -6,6 +6,14 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-06] — Lectura de Reseñas de Tripadvisor vía Gmail IMAP en Reporte Diario
+
+### Agregado
+- **`api/_lib/tripadvisorImap.js`**: Nuevo módulo interno (`_lib/`, no cuenta como Serverless Function adicional) que se conecta a `imap.gmail.com` con `imapflow` + `mailparser`, busca correos de `tripadvisor` de las últimas 24h y usa Gemini para filtrar avisos administrativos y extraer autor, calificación, comentario, enlace directo y borrador de respuesta.
+- **`api/_lib/yamamotoHandlers.js`**: Integración en `handleYamamotoCron` para incluir el conteo de reseñas de Tripadvisor (24h) en el reporte diario y enviar las tarjetas con borrador en Telegram.
+
+---
+
 ## [2026-12-01] — Antigüedad Relativa en Reseñas de Yamamoto Reviews Bot
 
 ### Agregado

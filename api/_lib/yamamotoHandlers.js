@@ -12,6 +12,10 @@ import {
   starsLabel,
   telegramRequest,
 } from "./yamamotoReviews.js";
+import {
+  buildTripAdvisorTelegramMessage,
+  fetchTripAdvisorReviews24h,
+} from "./tripadvisorImap.js";
 
 const LATEST_REVIEW_SNIPPET_LIMIT = 200;
 const MAX_PENDING_REVIEWS_BATCH = 10;
@@ -298,26 +302,37 @@ export async function handleYamamotoCron(req, res) {
       throw new Error("TELEGRAM_ALLOWED_CHAT_IDS no tiene chat IDs válidos.");
     }
 
-    const { reviews, totalMatchingCount, last24hCount, averageRating, totalReviewCount } =
-      await fetchYamamotoReviews({
-        onlyUnanswered: true,
-        limit: MAX_PENDING_REVIEWS_BATCH,
-      });
+    const [{ reviews, totalMatchingCount, last24hCount, averageRating, totalReviewCount }, tripadvisor] =
+      await Promise.all([
+        fetchYamamotoReviews({
+          onlyUnanswered: true,
+          limit: MAX_PENDING_REVIEWS_BATCH,
+        }),
+        fetchTripAdvisorReviews24h().catch((err) => {
+          console.error("Error leyendo Tripadvisor IMAP:", err.message);
+          return { configured: true, totalEmails24h: 0, reviews: [], error: err.message };
+        }),
+      ]);
 
     const pendingLine =
       totalMatchingCount > reviews.length
-        ? `• Sin responder: ${totalMatchingCount} (mostrando ${reviews.length})`
-        : `• Sin responder: ${totalMatchingCount}`;
+        ? `• Sin responder Google: ${totalMatchingCount} (mostrando ${reviews.length})`
+        : `• Sin responder Google: ${totalMatchingCount}`;
+
+    const summaryLines = [
+      "☀️ Yamamoto — Reporte Diario",
+      "",
+      `• Reseñas nuevas Google (últimas 24h): ${last24hCount}`,
+      ...(tripadvisor.configured
+        ? [`• Reseñas nuevas Tripadvisor (últimas 24h): ${tripadvisor.reviews.length}`]
+        : []),
+      `• Calificación promedio Google: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} totales)`,
+      pendingLine,
+    ];
 
     await telegramRequest("sendMessage", {
       chat_id: primaryChatId,
-      text: [
-        "☀️ Yamamoto — Reporte Diario",
-        "",
-        `• Reseñas nuevas (últimas 24h): ${last24hCount}`,
-        `• Calificación promedio: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} totales)`,
-        pendingLine,
-      ].join("\n"),
+      text: summaryLines.join("\n"),
       reply_markup: MAIN_KEYBOARD,
     });
 
@@ -325,11 +340,20 @@ export async function handleYamamotoCron(req, res) {
       await sendDraftedReviews(primaryChatId, reviews);
     }
 
+    for (const taReview of tripadvisor.reviews) {
+      await telegramRequest("sendMessage", {
+        chat_id: primaryChatId,
+        text: buildTripAdvisorTelegramMessage(taReview),
+        reply_markup: MAIN_KEYBOARD,
+      });
+    }
+
     return res.status(200).json({
       ok: true,
       last24h: last24hCount,
+      tripadvisor24h: tripadvisor.reviews.length,
       pending: totalMatchingCount,
-      notified: reviews.length,
+      notified: reviews.length + tripadvisor.reviews.length,
     });
   } catch (err) {
     console.error("Error en cron-yamamoto-reviews:", err);
