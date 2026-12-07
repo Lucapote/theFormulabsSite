@@ -54,6 +54,9 @@ Responde ÚNICAMENTE con un JSON válido (sin markdown ni bloques de código) co
   return parsed;
 }
 
+const TRIPADVISOR_REVIEW_SUBJECT_RE =
+  /nueva opini[oó]n|opini[oó]n sobre|new review|review for|wrote a new review|ha escrito una nueva opini[oó]n/i;
+
 export async function countTripAdvisorEmails24h() {
   const user = process.env.GMAIL_IMAP_USER?.trim();
   const pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
@@ -76,7 +79,18 @@ export async function countTripAdvisorEmails24h() {
 
   try {
     const uids = await client.search({ from: "tripadvisor", since });
-    return { configured: true, totalEmails24h: uids.length };
+    if (!uids.length) {
+      return { configured: true, totalEmails24h: 0 };
+    }
+
+    let reviewCount = 0;
+    for await (const msg of client.fetch(uids, { envelope: true })) {
+      const subject = msg.envelope?.subject || "";
+      if (TRIPADVISOR_REVIEW_SUBJECT_RE.test(subject)) {
+        reviewCount += 1;
+      }
+    }
+    return { configured: true, totalEmails24h: reviewCount };
   } finally {
     lock.release();
     await client.logout();

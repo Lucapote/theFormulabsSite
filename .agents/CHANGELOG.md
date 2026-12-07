@@ -6,6 +6,14 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-06] — Filtro por Asunto de Reseña en Contador de Tripadvisor
+
+### Corregido
+- **`api/_lib/tripadvisorImap.js`**: `countTripAdvisorEmails24h` ahora inspecciona `envelope.subject` con `TRIPADVISOR_REVIEW_SUBJECT_RE` para contar únicamente notificaciones de reseñas reales (en español o inglés) e ignorar avisos administrativos con 0 tokens de Gemini.
+- **`api/_lib/yamamotoHandlers.js`**: Etiqueta del resumen actualizada a `• Reseñas nuevas Tripadvisor (últimas 24h)`.
+
+---
+
 ## [2026-12-06] — Botones Bajo Demanda en Reporte Diario (Cero Tokens a las 9:00 AM)
 
 ### Modificado

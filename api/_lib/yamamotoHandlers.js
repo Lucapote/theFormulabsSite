@@ -353,7 +353,7 @@ export async function handleYamamotoCron(req, res) {
       "",
       `• Reseñas nuevas Google (últimas 24h): ${last24hCount}`,
       ...(tripadvisor.configured
-        ? [`• Correos Tripadvisor (últimas 24h): ${tripadvisor.totalEmails24h}`]
+        ? [`• Reseñas nuevas Tripadvisor (últimas 24h): ${tripadvisor.totalEmails24h}`]
         : []),
       `• Calificación promedio Google: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} totales)`,
       `• Sin responder Google: ${totalMatchingCount}`,
