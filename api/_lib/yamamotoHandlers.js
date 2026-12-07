@@ -18,6 +18,7 @@ import {
   countTripAdvisorEmails24h,
   fetchTripAdvisorReviews24h,
 } from "./tripadvisorImap.js";
+import { fetchGmailReviewsSummary } from "./gmailImapReviews.js";
 
 const LATEST_REVIEW_SNIPPET_LIMIT = 200;
 const MAX_PENDING_REVIEWS_BATCH = 10;
@@ -141,6 +142,39 @@ async function handleCallbackQuery(callbackQuery) {
   const messageId = callbackQuery.message?.message_id;
   const messageText = callbackQuery.message?.text || "";
   const action = callbackQuery.data;
+
+  if (action === "ot_draft") {
+    const headerMatch = messageText.match(/Reseña OpenTable de ([^(]+)\(([^)]+)\)/);
+    const author = headerMatch ? headerMatch[1].trim() : "Cliente";
+    const starsCount = headerMatch ? (headerMatch[2].match(/★/g) || []).length || 5 : 5;
+    const starMap = { 1: "ONE", 2: "TWO", 3: "THREE", 4: "FOUR", 5: "FIVE" };
+    const commentBlock = messageText.split("\n\n💬 Borrador sugerido:")[0];
+    const commentLines = commentBlock.split("\n\n").slice(1).join("\n\n").trim();
+
+    const draft = await draftYamamotoReply({
+      reviewer: { displayName: author },
+      starRating: starMap[starsCount] || "FIVE",
+      comment: commentLines || "(Sin comentario escrito)",
+    });
+
+    const baseText = commentBlock.trim();
+    const existingButtons = callbackQuery.message?.reply_markup?.inline_keyboard?.[0] || [];
+    const urlButton = existingButtons.find((b) => b.url);
+    const buttons = [{ text: "🔄 Otro borrador", callback_data: "ot_draft" }];
+    if (urlButton) buttons.push(urlButton);
+
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "Borrador generado con Gemini",
+    });
+    await telegramRequest("editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      text: `${baseText}\n\n💬 Borrador sugerido:\n${draft}`,
+      reply_markup: { inline_keyboard: [buttons] },
+    });
+    return;
+  }
 
   if (action === "cron_google") {
     await telegramRequest("answerCallbackQuery", {
@@ -359,25 +393,28 @@ export async function handleYamamotoCron(req, res) {
       throw new Error("TELEGRAM_ALLOWED_CHAT_IDS no tiene chat IDs válidos.");
     }
 
-    const [{ totalMatchingCount, last24hCount, averageRating, totalReviewCount }, tripadvisor] =
+    const [{ totalMatchingCount, last24hCount, averageRating, totalReviewCount }, gmailData] =
       await Promise.all([
         fetchYamamotoReviews({
           onlyUnanswered: true,
           limit: 1,
         }),
-        countTripAdvisorEmails24h().catch((err) => {
-          console.error("Error contando Tripadvisor IMAP:", err.message);
-          return { configured: true, totalEmails24h: 0, error: err.message };
-        }),
+        fetchGmailReviewsSummary(),
       ]);
+
+    const { opentableReviews, tripadvisorRatings } = gmailData;
+    const taRatingsText = tripadvisorRatings.filter(Boolean).map((r) => `${r}★`).join(", ");
+    const taLine =
+      tripadvisorRatings.length > 0
+        ? `• Tripadvisor (24h): ${tripadvisorRatings.length} reseña${tripadvisorRatings.length === 1 ? "" : "s"}${taRatingsText ? ` (${taRatingsText})` : ""}`
+        : "• Tripadvisor (24h): 0 reseñas";
 
     const summaryLines = [
       "☀️ Yamamoto — Reporte Diario",
       "",
       `• Reseñas nuevas Google (últimas 24h): ${last24hCount}`,
-      ...(tripadvisor.configured
-        ? [`• Reseñas nuevas Tripadvisor (últimas 24h): ${tripadvisor.totalEmails24h}`]
-        : []),
+      `• OpenTable (últimas 24h): ${opentableReviews.length} reseña${opentableReviews.length === 1 ? "" : "s"}`,
+      taLine,
       `• Calificación promedio Google: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} totales)`,
       `• Sin responder Google: ${totalMatchingCount}`,
     ];
@@ -389,12 +426,6 @@ export async function handleYamamotoCron(req, res) {
         callback_data: "cron_google",
       });
     }
-    if (tripadvisor.totalEmails24h > 0) {
-      inlineButtons.push({
-        text: `🦉 Ver Tripadvisor (${tripadvisor.totalEmails24h})`,
-        callback_data: "cron_ta",
-      });
-    }
 
     await telegramRequest("sendMessage", {
       chat_id: primaryChatId,
@@ -403,10 +434,25 @@ export async function handleYamamotoCron(req, res) {
         inlineButtons.length > 0 ? { inline_keyboard: [inlineButtons] } : MAIN_KEYBOARD,
     });
 
+    for (const ot of opentableReviews) {
+      const stars = "★".repeat(ot.rating) + "☆".repeat(Math.max(0, 5 - ot.rating));
+      const dateSuffix = ot.reviewDate ? ` · ${ot.reviewDate}` : "";
+      const buttons = [{ text: "💬 Sugerir respuesta", callback_data: "ot_draft" }];
+      if (ot.url) {
+        buttons.push({ text: "🔗 Ver en OpenTable", url: ot.url });
+      }
+      await telegramRequest("sendMessage", {
+        chat_id: primaryChatId,
+        text: `🍽️ Reseña OpenTable de ${ot.author} (${stars})${dateSuffix}\n\n${ot.comment}`,
+        reply_markup: { inline_keyboard: [buttons] },
+      });
+    }
+
     return res.status(200).json({
       ok: true,
       last24h: last24hCount,
-      tripadvisorEmails24h: tripadvisor.totalEmails24h,
+      opentable24h: opentableReviews.length,
+      tripadvisor24h: tripadvisorRatings.length,
       pending: totalMatchingCount,
     });
   } catch (err) {

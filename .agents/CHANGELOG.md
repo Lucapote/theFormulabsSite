@@ -42,6 +42,18 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-07] — Integración de OpenTable (con botón bajo demanda) y Tripadvisor vía Gmail IMAP
+
+### Agregado
+- **`api/_lib/gmailImapReviews.js`**: Lector IMAP (`imapflow` + `mailparser`) que consulta `theformulab.io@gmail.com` sin gastar tokens de Gemini:
+  - Extrae únicamente reseñas cuya fuente sea **OpenTable** del reporte diario (`no-reply@opentable.com`), ignorando las de Google incluidas en ese correo.
+  - Contabiliza reseñas reales de **Tripadvisor** y sus estrellas, ignorando correos administrativos.
+- **`api/_lib/yamamotoHandlers.js`**:
+  - `handleYamamotoCron` ahora incluye `OpenTable (24h)` y `Tripadvisor (24h)` en el reporte diario de las 9:00 AM.
+  - Envía cada reseña de OpenTable con el botón inline `💬 Sugerir respuesta` (`ot_draft`) y enlace directo, generando el borrador con Gemini únicamente cuando se presiona el botón.
+
+---
+
 ## [2026-12-01] — Antigüedad Relativa en Reseñas de Yamamoto Reviews Bot
 
 ### Agregado
