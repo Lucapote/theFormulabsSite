@@ -4,6 +4,7 @@ import {
   buildReviewTelegramMessage,
   cleanReviewComment,
   draftYamamotoReply,
+  fetchGoogleWeeklyStats,
   fetchYamamotoReviews,
   formatReviewAge,
   getAllowedChatIds,
@@ -24,6 +25,7 @@ import {
   filterUnrepliedReviews,
   getLatestExternalReviews,
   getPlatformTotals,
+  getWeeklyExternalStats,
   markExternalReviewReplied,
   saveDailySnapshots,
   saveExternalReviews,
@@ -593,6 +595,90 @@ async function sendDailyReportToChat(chatId) {
   };
 }
 
+function isMondayInCancun() {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Cancun",
+    weekday: "short",
+  }).format(new Date());
+  return weekday === "Mon";
+}
+
+function getCancunWeekWindow() {
+  // America/Cancun es UTC-5 todo el año (sin horario de verano)
+  const CANCUN_OFFSET_MS = 5 * 60 * 60 * 1000;
+  const nowUtc = Date.now();
+  const cancunNow = new Date(nowUtc - CANCUN_OFFSET_MS);
+  const day = cancunNow.getUTCDay(); // 0=Dom, 1=Lun, ...
+  const daysSinceMonday = day === 0 ? 6 : day - 1;
+
+  const currentMondayMidnightCancun = Date.UTC(
+    cancunNow.getUTCFullYear(),
+    cancunNow.getUTCMonth(),
+    cancunNow.getUTCDate() - daysSinceMonday,
+    0,
+    0,
+    0
+  );
+  // Si hoy es lunes, la semana cerrada es la anterior (hace 7 días -> ayer domingo 23:59:59)
+  const weekStartCancun =
+    daysSinceMonday === 0
+      ? currentMondayMidnightCancun - 7 * 24 * 60 * 60 * 1000
+      : currentMondayMidnightCancun;
+  const weekEndCancun = weekStartCancun + 7 * 24 * 60 * 60 * 1000 - 1;
+
+  // Para OpenTable/Tripadvisor (llegan de madrugada al día siguiente): Martes 00:00 -> Ahora
+  const extStartIso = new Date(weekStartCancun + 24 * 60 * 60 * 1000 + CANCUN_OFFSET_MS).toISOString();
+  const extEndIso = new Date(nowUtc).toISOString();
+
+  return {
+    googleStartMs: weekStartCancun + CANCUN_OFFSET_MS,
+    googleEndMs: weekEndCancun + CANCUN_OFFSET_MS,
+    extStartIso,
+    extEndIso,
+  };
+}
+
+function formatStarDistribution(dist) {
+  return [5, 4, 3, 2, 1].map((star) => `${star}★: ${dist[star] || 0}`).join(" · ");
+}
+
+async function sendWeeklySummaryToChat(chatId) {
+  const { googleStartMs, googleEndMs, extStartIso, extEndIso } = getCancunWeekWindow();
+  const [googleWeek, otWeek, taWeek, otTotals, taTotals] = await Promise.all([
+    fetchGoogleWeeklyStats(googleStartMs, googleEndMs),
+    getWeeklyExternalStats("opentable", extStartIso, extEndIso),
+    getWeeklyExternalStats("tripadvisor", extStartIso, extEndIso),
+    getPlatformTotals("opentable"),
+    getPlatformTotals("tripadvisor"),
+  ]);
+
+  const totalWeekCount = googleWeek.count + otWeek.count + taWeek.count;
+
+  const lines = [
+    "<b>📅 Yamamoto — Resumen Semanal (Lun–Dom)</b>",
+    `Total de reseñas nuevas: <b>${totalWeekCount}</b>`,
+    "",
+    "<b>📍 Google</b>",
+    `• Nuevas: <b>${googleWeek.count}</b> (${formatStarDistribution(googleWeek.distribution)})`,
+    `• Promedio: <b>${Number(googleWeek.averageRating).toFixed(1)} ★</b> (${googleWeek.totalReviewCount} totales)`,
+    "",
+    "<b>🍽️ OpenTable</b>",
+    `• Nuevas: <b>${otWeek.count}</b> (${formatStarDistribution(otWeek.distribution)})`,
+    `• Promedio: <b>${Number(otTotals.averageRating).toFixed(1)} ★</b> (${otTotals.totalCount} totales)`,
+    "",
+    "<b>🦉 Tripadvisor</b>",
+    `• Nuevas: <b>${taWeek.count}</b> (${formatStarDistribution(taWeek.distribution)})`,
+    `• Promedio: <b>${Number(taTotals.averageRating).toFixed(1)} ★</b> (${taTotals.totalCount} totales)`,
+  ];
+
+  await telegramRequest("sendMessage", {
+    chat_id: chatId,
+    text: lines.join("\n"),
+    parse_mode: "HTML",
+    reply_markup: MAIN_KEYBOARD,
+  });
+}
+
 export async function handleYamamotoCron(req, res) {
   if (req.method !== "GET" && req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed" });
@@ -611,7 +697,11 @@ export async function handleYamamotoCron(req, res) {
     }
 
     const result = await sendDailyReportToChat(primaryChatId);
-    return res.status(200).json(result);
+    const sendWeekly = isMondayInCancun() || req.query?.weekly === "1";
+    if (sendWeekly) {
+      await sendWeeklySummaryToChat(primaryChatId);
+    }
+    return res.status(200).json({ ...result, weeklySent: sendWeekly });
   } catch (err) {
     console.error("Error en cron-yamamoto-reviews:", err);
     return res.status(500).json({ ok: false, error: err.message });

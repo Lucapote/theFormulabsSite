@@ -42,6 +42,15 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-07] — Resumen Semanal de Lunes a Domingo con Distribución de Estrellas
+
+### Agregado
+- **`api/_lib/yamamotoReviews.js`**: Nueva función `fetchGoogleWeeklyStats` para contar reseñas de Google y su distribución de estrellas (`1★` a `5★`) en la ventana exacta de Lunes a Domingo (`America/Cancun`).
+- **`api/_lib/reviewsStorage.js`**: Nueva función `getWeeklyExternalStats` para consultar `external_reviews` de OpenTable y Tripadvisor con distribución de estrellas.
+- **`api/_lib/yamamotoHandlers.js`**: `handleYamamotoCron` ahora envía automáticamente cada lunes a las 9:00 AM (o bajo demanda con `?weekly=1`) el mensaje `📅 Yamamoto — Resumen Semanal (Lun–Dom)` con distribución de estrellas de las 3 plataformas.
+
+---
+
 ## [2026-12-07] — Botonera Inferior Multi-Plataforma (Google + OpenTable + Tripadvisor)
 
 ### Modificado

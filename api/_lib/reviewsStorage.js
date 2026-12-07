@@ -173,3 +173,30 @@ export async function getLatestExternalReviews(limit = 5) {
   }
   return data || [];
 }
+
+export async function getWeeklyExternalStats(platform, startIso, endIso) {
+  const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return { count: 0, distribution };
+
+  const { data, error } = await supabase
+    .from("external_reviews")
+    .select("rating")
+    .eq("business_slug", BUSINESS_SLUG)
+    .eq("platform", platform)
+    .gte("created_at", startIso)
+    .lte("created_at", endIso);
+
+  if (error) {
+    console.error(`Error leyendo weekly stats (${platform}):`, error.message);
+    return { count: 0, distribution };
+  }
+
+  const rows = data || [];
+  for (const row of rows) {
+    const star = Number(row.rating);
+    if (star >= 1 && star <= 5) distribution[star] += 1;
+  }
+
+  return { count: rows.length, distribution };
+}

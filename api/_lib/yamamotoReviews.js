@@ -83,6 +83,28 @@ export async function fetchYamamotoReviews({ onlyUnanswered = false, limit = 10 
   };
 }
 
+const STAR_NUM_MAP = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+
+export async function fetchGoogleWeeklyStats(weekStartMs, weekEndMs) {
+  const { reviews, averageRating, totalReviewCount } = await fetchYamamotoReviews({
+    onlyUnanswered: false,
+    limit: 50,
+  });
+
+  const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  let count = 0;
+
+  for (const r of reviews) {
+    const createdMs = r.createTime ? Date.parse(r.createTime) : NaN;
+    if (!Number.isFinite(createdMs) || createdMs < weekStartMs || createdMs > weekEndMs) continue;
+    count += 1;
+    const star = STAR_NUM_MAP[r.starRating];
+    if (star) distribution[star] += 1;
+  }
+
+  return { count, distribution, averageRating, totalReviewCount };
+}
+
 export async function replyToYamamotoReview(reviewId, comment) {
   const accountId = requireEnv("GBP_ACCOUNT_ID");
   const locationId = requireEnv("GBP_LOCATION_ID");
