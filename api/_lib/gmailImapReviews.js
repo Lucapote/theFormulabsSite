@@ -33,7 +33,10 @@ function parseOpenTableEmail(text = "") {
       /Fecha de la visita:[^\n]*\n([\s\S]*?)(?:Ir a la reseña de|$)/i
     );
     const comment = bodyMatch
-      ? bodyMatch[1].replace(/\s+/g, " ").trim()
+      ? bodyMatch[1]
+          .replace(/([0-9])([A-Za-zÁÉÍÓÚáéíóú])/g, "$1 · $2")
+          .replace(/\s+/g, " ")
+          .trim()
       : "(Sin comentario escrito)";
 
     reviews.push({

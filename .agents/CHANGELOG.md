@@ -42,6 +42,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-07] — Reporte Diario Unificado en Un Solo Mensaje con Formato HTML
+
+### Modificado
+- **`api/_lib/yamamotoHandlers.js`**:
+  - `handleYamamotoCron` ahora envía **un único mensaje** ordenado por plataforma (`📍 Google`, `🍽️ OpenTable`, `🦉 Tripadvisor`) con negritas (`parse_mode: "HTML"`) y botones inline en la misma fila (`⏳ Ver Google (X)`, `🍽️ Ver OpenTable (Y)`).
+  - Nuevo callback `cron_ot` en `handleCallbackQuery` para desplegar las reseñas de OpenTable bajo demanda.
+- **`api/_lib/gmailImapReviews.js`**: Separación limpia con ` · ` entre métricas numéricas en el texto de reseñas de OpenTable.
+
+---
+
 ## [2026-12-07] — Integración de OpenTable (con botón bajo demanda) y Tripadvisor vía Gmail IMAP
 
 ### Agregado

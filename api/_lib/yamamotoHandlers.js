@@ -176,6 +176,36 @@ async function handleCallbackQuery(callbackQuery) {
     return;
   }
 
+  if (action === "cron_ot") {
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "Cargando reseñas de OpenTable...",
+    });
+    const { opentableReviews } = await fetchGmailReviewsSummary();
+    if (!opentableReviews.length) {
+      await telegramRequest("sendMessage", {
+        chat_id: chatId,
+        text: "✅ No hay reseñas nuevas de OpenTable en las últimas 24 horas.",
+        reply_markup: MAIN_KEYBOARD,
+      });
+      return;
+    }
+    for (const ot of opentableReviews) {
+      const stars = "★".repeat(ot.rating) + "☆".repeat(Math.max(0, 5 - ot.rating));
+      const dateSuffix = ot.reviewDate ? ` · ${ot.reviewDate}` : "";
+      const buttons = [{ text: "💬 Sugerir respuesta", callback_data: "ot_draft" }];
+      if (ot.url) {
+        buttons.push({ text: "🔗 Ver en OpenTable", url: ot.url });
+      }
+      await telegramRequest("sendMessage", {
+        chat_id: chatId,
+        text: `🍽️ Reseña OpenTable de ${ot.author} (${stars})${dateSuffix}\n\n${ot.comment}`,
+        reply_markup: { inline_keyboard: [buttons] },
+      });
+    }
+    return;
+  }
+
   if (action === "cron_google") {
     await telegramRequest("answerCallbackQuery", {
       callback_query_id: callbackQuery.id,
@@ -404,19 +434,24 @@ export async function handleYamamotoCron(req, res) {
 
     const { opentableReviews, tripadvisorRatings } = gmailData;
     const taRatingsText = tripadvisorRatings.filter(Boolean).map((r) => `${r}★`).join(", ");
-    const taLine =
+    const taValue =
       tripadvisorRatings.length > 0
-        ? `• Tripadvisor (24h): ${tripadvisorRatings.length} reseña${tripadvisorRatings.length === 1 ? "" : "s"}${taRatingsText ? ` (${taRatingsText})` : ""}`
-        : "• Tripadvisor (24h): 0 reseñas";
+        ? `<b>${tripadvisorRatings.length}</b>${taRatingsText ? ` (${taRatingsText})` : ""}`
+        : "<b>0</b>";
 
     const summaryLines = [
-      "☀️ Yamamoto — Reporte Diario",
+      "<b>☀️ Yamamoto — Reporte Diario</b>",
       "",
-      `• Reseñas nuevas Google (últimas 24h): ${last24hCount}`,
-      `• OpenTable (últimas 24h): ${opentableReviews.length} reseña${opentableReviews.length === 1 ? "" : "s"}`,
-      taLine,
-      `• Calificación promedio Google: ${Number(averageRating).toFixed(1)} ★ (${totalReviewCount} totales)`,
-      `• Sin responder Google: ${totalMatchingCount}`,
+      "<b>📍 Google</b>",
+      `• Nuevas (24h): <b>${last24hCount}</b>`,
+      `• Sin responder: <b>${totalMatchingCount}</b>`,
+      `• Promedio: <b>${Number(averageRating).toFixed(1)} ★</b> (${totalReviewCount} totales)`,
+      "",
+      "<b>🍽️ OpenTable</b>",
+      `• Nuevas (24h): <b>${opentableReviews.length}</b>`,
+      "",
+      "<b>🦉 Tripadvisor</b>",
+      `• Nuevas (24h): ${taValue}`,
     ];
 
     const inlineButtons = [];
@@ -426,27 +461,26 @@ export async function handleYamamotoCron(req, res) {
         callback_data: "cron_google",
       });
     }
+    if (opentableReviews.length > 0) {
+      inlineButtons.push({
+        text: `🍽️ Ver OpenTable (${opentableReviews.length})`,
+        callback_data: "cron_ot",
+      });
+    }
+    if (tripadvisorRatings.length > 0) {
+      inlineButtons.push({
+        text: `🦉 Ver Tripadvisor (${tripadvisorRatings.length})`,
+        callback_data: "cron_ta",
+      });
+    }
 
     await telegramRequest("sendMessage", {
       chat_id: primaryChatId,
       text: summaryLines.join("\n"),
+      parse_mode: "HTML",
       reply_markup:
         inlineButtons.length > 0 ? { inline_keyboard: [inlineButtons] } : MAIN_KEYBOARD,
     });
-
-    for (const ot of opentableReviews) {
-      const stars = "★".repeat(ot.rating) + "☆".repeat(Math.max(0, 5 - ot.rating));
-      const dateSuffix = ot.reviewDate ? ` · ${ot.reviewDate}` : "";
-      const buttons = [{ text: "💬 Sugerir respuesta", callback_data: "ot_draft" }];
-      if (ot.url) {
-        buttons.push({ text: "🔗 Ver en OpenTable", url: ot.url });
-      }
-      await telegramRequest("sendMessage", {
-        chat_id: primaryChatId,
-        text: `🍽️ Reseña OpenTable de ${ot.author} (${stars})${dateSuffix}\n\n${ot.comment}`,
-        reply_markup: { inline_keyboard: [buttons] },
-      });
-    }
 
     return res.status(200).json({
       ok: true,
