@@ -1,5 +1,6 @@
 // api/_yamamotoHandlers.js
 import {
+  buildReviewPendingCard,
   buildReviewTelegramMessage,
   cleanReviewComment,
   draftYamamotoReply,
@@ -24,13 +25,13 @@ const MAX_PENDING_REVIEWS_BATCH = 10;
 const BTN_PENDING = "⏳ Pendientes";
 const BTN_LATEST = "📊 Últimas";
 const BTN_STATS = "⭐ Promedio";
-const BTN_HELP = "❓ Ayuda";
-const MENU_BUTTON_TEXTS = new Set([BTN_PENDING, BTN_LATEST, BTN_STATS, BTN_HELP]);
+const BTN_TRIPADVISOR = "🦉 Tripadvisor";
+const MENU_BUTTON_TEXTS = new Set([BTN_PENDING, BTN_LATEST, BTN_STATS, BTN_TRIPADVISOR]);
 
 const MAIN_KEYBOARD = {
   keyboard: [
     [{ text: BTN_PENDING }, { text: BTN_LATEST }],
-    [{ text: BTN_STATS }, { text: BTN_HELP }],
+    [{ text: BTN_STATS }, { text: BTN_TRIPADVISOR }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -72,7 +73,10 @@ async function sendPendingReviewsBatch(chatId, { notifyWhenEmpty = true } = {}) 
     reply_markup: MAIN_KEYBOARD,
   });
 
-  await sendDraftedReviews(chatId, reviews);
+  for (const review of reviews) {
+    const payload = buildReviewPendingCard(review);
+    await telegramRequest("sendMessage", { chat_id: chatId, ...payload });
+  }
 
   return { totalMatchingCount, sent: reviews.length };
 }
@@ -204,7 +208,7 @@ async function handleCallbackQuery(callbackQuery) {
     return;
   }
 
-  if (action === "regen") {
+  if (action === "draft" || action === "regen") {
     const { reviews } = await fetchYamamotoReviews({ onlyUnanswered: false, limit: 25 });
     const target = reviews.find((r) => r.reviewId === reviewId) || {
       reviewId,
@@ -287,6 +291,24 @@ export async function handleTelegramWebhook(req, res) {
       await handleLatestReviews(chatId);
     } else if (text.startsWith("/promedio") || text === BTN_STATS) {
       await handleStatsSummary(chatId);
+    } else if (text.startsWith("/tripadvisor") || text === BTN_TRIPADVISOR) {
+      await telegramRequest("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+      const tripadvisor = await fetchTripAdvisorReviews24h();
+      if (!tripadvisor.reviews.length) {
+        await telegramRequest("sendMessage", {
+          chat_id: chatId,
+          text: "✅ No hay reseñas nuevas de Tripadvisor en las últimas 24 horas.",
+          reply_markup: MAIN_KEYBOARD,
+        });
+      } else {
+        for (const taReview of tripadvisor.reviews) {
+          await telegramRequest("sendMessage", {
+            chat_id: chatId,
+            text: buildTripAdvisorTelegramMessage(taReview),
+            reply_markup: MAIN_KEYBOARD,
+          });
+        }
+      }
     } else {
       await telegramRequest("sendMessage", {
         chat_id: chatId,
@@ -294,9 +316,10 @@ export async function handleTelegramWebhook(req, res) {
           "🍣 Yamamoto Reviews Bot",
           "",
           "Usa los botones de abajo o los comandos:",
-          `• ${BTN_PENDING} (/pendientes) — Ver reseñas sin responder con borrador de Gemini`,
+          `• ${BTN_PENDING} (/pendientes) — Ver reseñas sin responder (0 tokens hasta pedir borrador)`,
           `• ${BTN_LATEST} (/ultimas) — Ver las últimas 5 reseñas`,
           `• ${BTN_STATS} (/promedio) — Ver calificación promedio y total sin responder`,
+          `• ${BTN_TRIPADVISOR} (/tripadvisor) — Ver reseñas de Tripadvisor (últimas 24h)`,
           "• Haz Reply a cualquier reseña con tu texto para publicarlo directo.",
         ].join("\n"),
         reply_markup: MAIN_KEYBOARD,

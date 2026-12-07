@@ -6,6 +6,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-06] — Optimización de Botonera Inferior y Borradores Bajo Demanda
+
+### Modificado
+- **`api/_lib/yamamotoReviews.js`**: Nuevo `buildReviewPendingCard(review)` para listar reseñas pendientes sin llamar a Gemini, con botón inline `✨ Sugerir respuesta`.
+- **`api/_lib/yamamotoHandlers.js`**:
+  - `⏳ Pendientes` (y `⏳ Ver Google`) ahora envían tarjetas sin consumir tokens; Gemini solo se ejecuta al tocar `✨ Sugerir respuesta` (`draft`) o `🔄 Otro borrador` (`regen`).
+  - Se reemplazó el botón `❓ Ayuda` por `🦉 Tripadvisor` en `MAIN_KEYBOARD` para consultar reseñas de Tripadvisor (últimas 24h) directo desde el menú inferior.
+
+---
+
 ## [2026-12-06] — Filtro por Asunto de Reseña en Contador de Tripadvisor
 
 ### Corregido

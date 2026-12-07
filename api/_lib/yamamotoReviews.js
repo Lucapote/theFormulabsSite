@@ -197,6 +197,30 @@ export function formatReviewAge(isoDate) {
   return `hace ${diffYears} ${diffYears === 1 ? "año" : "años"}`;
 }
 
+export function buildReviewPendingCard(review) {
+  const name = review.reviewer?.displayName || "Cliente";
+  const stars = starsLabel(review.starRating);
+  const age = formatReviewAge(review.createTime);
+  const header = age ? `🍣 Reseña de ${name} (${stars}) · ${age}` : `🍣 Reseña de ${name} (${stars})`;
+  const comment = cleanReviewComment(review.comment) || "(Solo calificación sin texto)";
+
+  const text = [
+    header,
+    "",
+    comment,
+    "",
+    "↩️ Responde (Reply) a este mensaje si prefieres enviar tu propio texto.",
+    `ID: ${review.reviewId}`,
+  ].join("\n");
+
+  return {
+    text,
+    reply_markup: {
+      inline_keyboard: [[{ text: "✨ Sugerir respuesta", callback_data: "draft" }]],
+    },
+  };
+}
+
 export function buildReviewTelegramMessage(review, draft) {
   const name = review.reviewer?.displayName || "Cliente";
   const stars = starsLabel(review.starRating);
