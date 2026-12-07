@@ -42,6 +42,17 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-07] — Botón "Marcar respondida" en OpenTable y Corte por Fecha de Baseline
+
+### Agregado
+- **`supabase/migrations/20261207_external_reviews_replied.sql`**: Columna `is_replied` en `external_reviews`.
+- **`api/_lib/reviewsStorage.js`**:
+  - `getPlatformTotals` ahora suma únicamente reseñas registradas después de `baseline.updated_at` para evitar doble conteo con el baseline inicial.
+  - Nuevas funciones `filterUnrepliedReviews` y `markExternalReviewReplied`.
+- **`api/_lib/yamamotoHandlers.js`**: Botón `✅ Marcar respondida` (`ot_done:`) en cada reseña de OpenTable para ocultarla una vez respondida.
+
+---
+
 ## [2026-12-07] — Base de Datos Histórica de Reseñas, Baselines y Promedios (Google + OpenTable + Tripadvisor)
 
 ### Agregado

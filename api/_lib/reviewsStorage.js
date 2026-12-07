@@ -14,7 +14,7 @@ function getSupabaseAdmin() {
   });
 }
 
-function buildExternalHash(platform, review) {
+export function buildExternalHash(platform, review) {
   const raw = [
     platform,
     BUSINESS_SLUG,
@@ -61,21 +61,29 @@ export async function getPlatformTotals(platform) {
   const [{ data: baseline }, { data: externalRows }] = await Promise.all([
     supabase
       .from("review_platform_baselines")
-      .select("baseline_count, baseline_rating")
+      .select("baseline_count, baseline_rating, updated_at")
       .eq("business_slug", BUSINESS_SLUG)
       .eq("platform", platform)
       .maybeSingle(),
     supabase
       .from("external_reviews")
-      .select("rating")
+      .select("rating, created_at")
       .eq("business_slug", BUSINESS_SLUG)
       .eq("platform", platform),
   ]);
 
   const baseCount = Number(baseline?.baseline_count || 0);
   const baseRating = Number(baseline?.baseline_rating || 0);
-  const validNew = (externalRows || []).filter((r) => Number.isFinite(Number(r.rating)));
-  const newCount = (externalRows || []).length;
+  const baselineUpdatedMs = baseline?.updated_at ? Date.parse(baseline.updated_at) : 0;
+
+  // Solo sumar reseñas registradas DESPUÉS de la última actualización del baseline
+  const newRows = (externalRows || []).filter((r) => {
+    if (!baselineUpdatedMs || !r.created_at) return true;
+    return Date.parse(r.created_at) > baselineUpdatedMs;
+  });
+
+  const validNew = newRows.filter((r) => Number.isFinite(Number(r.rating)));
+  const newCount = newRows.length;
   const totalCount = baseCount + newCount;
 
   if (totalCount === 0) {
@@ -112,4 +120,38 @@ export async function saveDailySnapshots(entries = []) {
   if (error) {
     console.error("Error guardando review_daily_snapshots:", error.message);
   }
+}
+
+export async function filterUnrepliedReviews(reviews = [], platform) {
+  if (!reviews.length) return [];
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return reviews;
+
+  const hashes = reviews.map((r) => buildExternalHash(platform, r));
+  const { data } = await supabase
+    .from("external_reviews")
+    .select("external_hash, is_replied")
+    .in("external_hash", hashes);
+
+  const repliedSet = new Set(
+    (data || []).filter((row) => row.is_replied).map((row) => row.external_hash)
+  );
+
+  return reviews.filter((_, idx) => !repliedSet.has(hashes[idx]));
+}
+
+export async function markExternalReviewReplied(hashPrefix) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase || !hashPrefix) return false;
+
+  const { error } = await supabase
+    .from("external_reviews")
+    .update({ is_replied: true })
+    .like("external_hash", `${hashPrefix}%`);
+
+  if (error) {
+    console.error("Error marcando external_review como respondida:", error.message);
+    return false;
+  }
+  return true;
 }

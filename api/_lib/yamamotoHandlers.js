@@ -20,7 +20,10 @@ import {
 } from "./tripadvisorImap.js";
 import { fetchGmailReviewsSummary } from "./gmailImapReviews.js";
 import {
+  buildExternalHash,
+  filterUnrepliedReviews,
   getPlatformTotals,
+  markExternalReviewReplied,
   saveDailySnapshots,
   saveExternalReviews,
 } from "./reviewsStorage.js";
@@ -148,6 +151,21 @@ async function handleCallbackQuery(callbackQuery) {
   const messageText = callbackQuery.message?.text || "";
   const action = callbackQuery.data;
 
+  if (action?.startsWith("ot_done:")) {
+    const hashPrefix = action.slice("ot_done:".length);
+    await markExternalReviewReplied(hashPrefix);
+    await telegramRequest("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "Marcada como respondida",
+    });
+    await telegramRequest("editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      text: `${messageText}\n\n✅ MARCADA COMO RESPONDIDA`,
+    });
+    return;
+  }
+
   if (action === "ot_draft") {
     const headerMatch = messageText.match(/Reseña OpenTable de ([^(]+)\(([^)]+)\)/);
     const author = headerMatch ? headerMatch[1].trim() : "Cliente";
@@ -187,25 +205,28 @@ async function handleCallbackQuery(callbackQuery) {
       text: "Cargando reseñas de OpenTable...",
     });
     const { opentableReviews } = await fetchGmailReviewsSummary();
-    if (!opentableReviews.length) {
+    const pendingOt = await filterUnrepliedReviews(opentableReviews, "opentable");
+    if (!pendingOt.length) {
       await telegramRequest("sendMessage", {
         chat_id: chatId,
-        text: "✅ No hay reseñas nuevas de OpenTable en las últimas 24 horas.",
+        text: "✅ No hay reseñas pendientes de OpenTable en las últimas 24 horas.",
         reply_markup: MAIN_KEYBOARD,
       });
       return;
     }
-    for (const ot of opentableReviews) {
+    for (const ot of pendingOt) {
       const stars = "★".repeat(ot.rating) + "☆".repeat(Math.max(0, 5 - ot.rating));
       const dateSuffix = ot.reviewDate ? ` · ${ot.reviewDate}` : "";
-      const buttons = [{ text: "💬 Sugerir respuesta", callback_data: "ot_draft" }];
+      const hashPrefix = buildExternalHash("opentable", ot).slice(0, 16);
+      const row1 = [{ text: "💬 Sugerir respuesta", callback_data: "ot_draft" }];
       if (ot.url) {
-        buttons.push({ text: "🔗 Ver en OpenTable", url: ot.url });
+        row1.push({ text: "🔗 Ver en OpenTable", url: ot.url });
       }
+      const row2 = [{ text: "✅ Marcar respondida", callback_data: `ot_done:${hashPrefix}` }];
       await telegramRequest("sendMessage", {
         chat_id: chatId,
         text: `🍽️ Reseña OpenTable de ${ot.author} (${stars})${dateSuffix}\n\n${ot.comment}`,
-        reply_markup: { inline_keyboard: [buttons] },
+        reply_markup: { inline_keyboard: [row1, row2] },
       });
     }
     return;
@@ -450,9 +471,10 @@ export async function handleYamamotoCron(req, res) {
       saveExternalReviews(tripadvisorItems, "tripadvisor"),
     ]);
 
-    const [otTotals, taTotals] = await Promise.all([
+    const [otTotals, taTotals, pendingOt] = await Promise.all([
       getPlatformTotals("opentable"),
       getPlatformTotals("tripadvisor"),
+      filterUnrepliedReviews(opentableReviews, "opentable"),
     ]);
 
     await saveDailySnapshots([
@@ -510,9 +532,9 @@ export async function handleYamamotoCron(req, res) {
         callback_data: "cron_google",
       });
     }
-    if (opentableReviews.length > 0) {
+    if (pendingOt.length > 0) {
       inlineButtons.push({
-        text: `🍽️ Ver OpenTable (${opentableReviews.length})`,
+        text: `🍽️ Ver OpenTable (${pendingOt.length})`,
         callback_data: "cron_ot",
       });
     }
