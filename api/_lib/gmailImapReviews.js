@@ -3,6 +3,30 @@ import { simpleParser } from "mailparser";
 
 const LOOKBACK_HOURS = 36;
 
+const MONTH_MAP = {
+  ene: "01", jan: "01",
+  feb: "02",
+  mar: "03",
+  abr: "04", apr: "04",
+  may: "05",
+  jun: "06",
+  jul: "07",
+  ago: "08", aug: "08",
+  sep: "09",
+  oct: "10",
+  nov: "11",
+  dic: "12", dec: "12",
+};
+
+function parseShortDateToIso(dateStr = "") {
+  const m = dateStr.trim().match(/^(\d{1,2})\s+([a-záéíóú]{3})\s+(\d{4})$/i);
+  if (!m) return null;
+  const day = m[1].padStart(2, "0");
+  const month = MONTH_MAP[m[2].toLowerCase()];
+  if (!month) return null;
+  return `${m[3]}-${month}-${day}`;
+}
+
 function parseOpenTableEmail(text = "") {
   const sections = text.split(/Review source logo:\s*/i);
   const opentableReviews = [];
@@ -47,6 +71,7 @@ function parseOpenTableEmail(text = "") {
       source: isOpenTable ? "OpenTable" : "TripAdvisor",
       author,
       reviewDate,
+      isoDate: parseShortDateToIso(reviewDate),
       rating,
       comment: comment || "(Sin comentario escrito)",
       url,
@@ -115,7 +140,7 @@ export async function fetchGmailReviewsSummary() {
           );
           opentableReviews.push(...otList);
           for (const ta of taList) {
-            tripadvisorRatings.push(ta.rating);
+            tripadvisorRatings.push({ rating: ta.rating, isoDate: ta.isoDate });
           }
         }
       }
@@ -126,7 +151,7 @@ export async function fetchGmailReviewsSummary() {
           const parsed = await simpleParser(msg.source);
           const taReview = parseTripAdvisorEmail(parsed.subject || "", parsed.text || "");
           if (taReview) {
-            tripadvisorRatings.push(taReview.rating);
+            tripadvisorRatings.push({ rating: taReview.rating, isoDate: null });
           }
         }
       }

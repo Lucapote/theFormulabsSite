@@ -61,7 +61,7 @@ export async function getPlatformTotals(platform) {
   const [{ data: baseline }, { data: externalRows }] = await Promise.all([
     supabase
       .from("review_platform_baselines")
-      .select("baseline_count, baseline_rating, updated_at")
+      .select("baseline_count, baseline_rating, baseline_date, updated_at")
       .eq("business_slug", BUSINESS_SLUG)
       .eq("platform", platform)
       .maybeSingle(),
@@ -96,7 +96,7 @@ export async function getPlatformTotals(platform) {
   const averageRating =
     effectiveDenominator > 0 ? Number((weightedSum / effectiveDenominator).toFixed(2)) : 0;
 
-  return { totalCount, averageRating };
+  return { totalCount, averageRating, baselineDate: baseline?.baseline_date || null };
 }
 
 export async function saveDailySnapshots(entries = []) {

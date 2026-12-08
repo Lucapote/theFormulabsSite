@@ -42,6 +42,15 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-08] — Filtro por Fecha de Baseline (`baseline_date`) en Reseñas Externas
+
+### Modificado
+- **`api/_lib/gmailImapReviews.js`**: Conversión de fecha corta (`"4 dic 2026"` → `"2026-12-04"`) en `isoDate` para reseñas de OpenTable y TripAdvisor.
+- **`api/_lib/reviewsStorage.js`**: `getPlatformTotals` ahora devuelve `baselineDate`.
+- **`api/_lib/yamamotoHandlers.js`**: `sendDailyReportToChat` ignora automáticamente cualquier reseña de OpenTable o TripAdvisor cuya `isoDate` sea anterior a `baseline_date` (ej. reseñas previas al lunes `2026-12-07`).
+
+---
+
 ## [2026-12-08] — Extracción de Reseñas de TripAdvisor desde el Reporte Diario de OpenTable
 
 ### Modificado

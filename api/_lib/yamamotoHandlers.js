@@ -491,7 +491,21 @@ async function sendDailyReportToChat(chatId) {
       fetchGmailReviewsSummary(),
     ]);
 
-  const { opentableReviews, tripadvisorRatings } = gmailData;
+  const [otTotalsPre, taTotalsPre] = await Promise.all([
+    getPlatformTotals("opentable"),
+    getPlatformTotals("tripadvisor"),
+  ]);
+
+  const opentableReviews = (gmailData.opentableReviews || []).filter(
+    (r) => !otTotalsPre.baselineDate || !r.isoDate || r.isoDate >= otTotalsPre.baselineDate
+  );
+  const tripadvisorEntries = (gmailData.tripadvisorRatings || []).filter(
+    (t) => !taTotalsPre.baselineDate || !t.isoDate || t.isoDate >= taTotalsPre.baselineDate
+  );
+  const tripadvisorRatings = tripadvisorEntries.map((t) =>
+    typeof t === "object" && t !== null ? t.rating : t
+  );
+
   const tripadvisorItems = tripadvisorRatings.map((rating, idx) => ({
     author: `Tripadvisor #${idx + 1}`,
     reviewDate: new Date().toISOString().slice(0, 10),
