@@ -42,6 +42,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-08] — Extracción de Reseñas de TripAdvisor desde el Reporte Diario de OpenTable
+
+### Modificado
+- **`api/_lib/gmailImapReviews.js`**: `parseOpenTableEmail` ahora extrae tanto las reseñas de `OpenTable` como las de `TripAdvisor` incluidas en el correo diario de `no-reply@opentable.com`, sumándolas automáticamente a `tripadvisorRatings`.
+
+---
+
 ## [2026-12-07] — Resumen Semanal de Lunes a Domingo con Distribución de Estrellas
 
 ### Agregado

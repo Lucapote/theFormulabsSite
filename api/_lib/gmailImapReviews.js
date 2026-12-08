@@ -5,10 +5,14 @@ const LOOKBACK_HOURS = 36;
 
 function parseOpenTableEmail(text = "") {
   const sections = text.split(/Review source logo:\s*/i);
-  const reviews = [];
+  const opentableReviews = [];
+  const tripadvisorReviews = [];
 
   for (const section of sections) {
-    if (!/^OpenTable\b/i.test(section.trim())) continue;
+    const trimmed = section.trim();
+    const isOpenTable = /^OpenTable\b/i.test(trimmed);
+    const isTripAdvisor = /^TripAdvisor\b/i.test(trimmed);
+    if (!isOpenTable && !isTripAdvisor) continue;
     // Ignorar el bloque de resumen ("OpenTable\n1 Calificación general: 5.00")
     if (!/Fecha de la reseña:/i.test(section)) continue;
 
@@ -39,17 +43,23 @@ function parseOpenTableEmail(text = "") {
           .trim()
       : "(Sin comentario escrito)";
 
-    reviews.push({
-      source: "OpenTable",
+    const item = {
+      source: isOpenTable ? "OpenTable" : "TripAdvisor",
       author,
       reviewDate,
       rating,
       comment: comment || "(Sin comentario escrito)",
       url,
-    });
+    };
+
+    if (isOpenTable) {
+      opentableReviews.push(item);
+    } else {
+      tripadvisorReviews.push(item);
+    }
   }
 
-  return reviews;
+  return { opentableReviews, tripadvisorReviews };
 }
 
 function parseTripAdvisorEmail(subject = "", text = "") {
@@ -100,7 +110,13 @@ export async function fetchGmailReviewsSummary() {
         const latestUid = otUids[otUids.length - 1];
         for await (const msg of client.fetch([latestUid], { source: true })) {
           const parsed = await simpleParser(msg.source);
-          opentableReviews.push(...parseOpenTableEmail(parsed.text || ""));
+          const { opentableReviews: otList, tripadvisorReviews: taList } = parseOpenTableEmail(
+            parsed.text || ""
+          );
+          opentableReviews.push(...otList);
+          for (const ta of taList) {
+            tripadvisorRatings.push(ta.rating);
+          }
         }
       }
 
