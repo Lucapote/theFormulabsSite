@@ -135,10 +135,10 @@ export default function Index() {
       {/* 3. Footer de Laboratorio Compacto */}
       <footer className="relative z-10 w-full max-w-6xl mx-auto px-6 py-4 border-t border-gray-200/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-inter text-gray-600 shrink-0">
         <p className="font-medium text-center sm:text-left">
-          The Formulab · Laboratorio de Estrategia Audiovisual & Contenido Vertical
+          The Formulab · Operado por LUCAPOTE LLC
         </p>
-        <span className="font-mono text-[11px] text-gray-600">
-          Cancún, Q. Roo · © {new Date().getFullYear()}
+        <span className="font-mono text-[11px] text-gray-600 text-center sm:text-right">
+          6825 N Overhill Ave, Chicago, IL 60631 · +1 312 940 6017 · © {new Date().getFullYear()}
         </span>
       </footer>
     </div>

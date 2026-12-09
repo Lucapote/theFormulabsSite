@@ -148,8 +148,9 @@ export default function YamamotoReviewsPrivacyPage() {
       </main>
 
       {/* 3. Footer Minimalista */}
-      <footer className="mt-16 text-center text-xs text-gray-400 font-inter">
-        <p>The Formulab · Laboratorio de Estrategia Audiovisual & Contenido</p>
+      <footer className="mt-16 text-center text-xs text-gray-400 font-inter space-y-1">
+        <p>The Formulab · Operado por LUCAPOTE LLC</p>
+        <p className="font-mono text-[11px]">6825 N Overhill Ave, Chicago, IL 60631 · +1 312 940 6017</p>
       </footer>
     </div>
   );
