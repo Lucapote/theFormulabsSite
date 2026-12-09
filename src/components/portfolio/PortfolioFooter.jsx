@@ -8,14 +8,15 @@ const Footer = () => {
           </a>
 
           <nav className="flex items-center gap-6 text-[12px] font-medium text-lab-text-tertiary">
-            <a href="#" className="hover:text-brand-magenta transition-colors">Privacidad</a>
+            <a href="/theformulapp-privacidad" className="hover:text-brand-magenta transition-colors">Privacidad</a>
             <a href="#" className="hover:text-brand-magenta transition-colors">Términos</a>
-            <a href="#" className="hover:text-brand-magenta transition-colors">Contacto</a>
+            <a href="tel:+13129406017" className="hover:text-brand-magenta transition-colors">Contacto</a>
           </nav>
 
-          <p className="text-lab-text-tertiary text-[10px] font-mono tracking-[0.1em]">
-            © {new Date().getFullYear()} Formulab. Todos los derechos reservados.
-          </p>
+          <div className="text-center md:text-right text-lab-text-tertiary text-[10px] font-mono tracking-[0.06em] space-y-1">
+            <p>© {new Date().getFullYear()} The Formulab · Operado por LUCAPOTE LLC</p>
+            <p>6825 N Overhill Ave, Chicago, IL 60631 · +1 312 940 6017</p>
+          </div>
         </div>
       </div>
     </footer>

@@ -42,6 +42,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [2026-12-08] — Datos de LUCAPOTE LLC y Teléfono en Footer para Verificación de Meta
+
+### Modificado
+- **`src/components/portfolio/PortfolioFooter.jsx`**: Se agregaron `LUCAPOTE LLC`, dirección (`6825 N Overhill Ave, Chicago, IL 60631`), teléfono (`+1 312 940 6017`) y enlace directo a `/theformulapp-privacidad`.
+
+---
+
 ## [2026-12-08] — Filtro por Fecha de Baseline (`baseline_date`) en Reseñas Externas
 
 ### Modificado
